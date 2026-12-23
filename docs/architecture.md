@@ -81,7 +81,14 @@ is tested with Node's built-in test runner and nothing else.
     conversations in the site's lists".
   - `common.js` holds what is never touched on any site: editable fields,
     controls, navigation and dialogs.
-- `reader.js` — the one object that touches the page.
+- `reader.js` and the parts it puts together: the one object that touches the
+  page. `page.js` holds the document, the state the parts share and the one way
+  marks are written; `surface.js` says what in a response is Readela's;
+  `blocks.js` gives the blocks their direction, alignment and mirroring;
+  `places.js` finds and shows the saved place; `search.js` looks for one that is
+  not in the document; `rows.js` marks the site's lists; and `reader.js` follows
+  the page and carries out what the reader asks for. Each part keeps its own
+  state and is handed what it needs from the others.
   - **Blocks.** It gathers each block's text, asks the core for a direction
     and marks the block; the outermost reading blocks are marked as such for
     the typography rules, whatever the direction setting. A list or quotation
