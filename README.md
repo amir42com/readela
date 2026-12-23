@@ -326,6 +326,13 @@ Firefox in `.cache/` (or `READELA_FIREFOX`). It never uses an existing browser
 profile. Add `-- --live` to also open the real signed-out start pages; nothing
 is typed or sent there.
 
+The suite is divided into parts that run at the same time, each in a browser of
+its own. `npm run test:e2e -- --browser chrome --part popup` runs one of them;
+`--part popup,claude` runs two and `--jobs 2` sets how many run at once. The
+parts are listed at the top of `test/e2e/run.mjs`. The unit tests, the build and
+the suite in both browsers also run on GitHub for every pull request
+(`.github/workflows/tests.yml`).
+
 ### Reproducing the store packages
 
 The packages submitted to the stores are built from a tagged commit with the
