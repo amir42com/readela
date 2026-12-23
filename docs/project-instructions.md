@@ -159,6 +159,9 @@ stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
 - Each release or correction gets one dated `docs/evidence/` file: what was
   checked, browser and version, what passed, what was not exercised, and what
   the stores reported.
+- `npm run types`, the size limits in `npm run build` and `npm run perf:check`
+  run on GitHub with the tests. Raise a limit only knowingly, with the reason in
+  the commit. They do not replace the matched benchmark.
 - Avoid review loops. Broad or independent review is only for material
   architecture, security, trust, data-loss, release or irreversible risk;
   changed artifacts need affected re-checks, not a restart. Zero findings is
@@ -172,6 +175,8 @@ stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
   `npm run package`, and publish the GitHub Release from the tag with both
   store archives and the Firefox review source archive. Packages stay
   reproducible from the tag: nothing minified, no manual step.
+- What to do when a published release is bad, and what each release keeps true
+  so that a rollback is safe: `docs/release-recovery.md`.
 - Store text and screenshots live in the repository (`docs/store-listing.md`,
   `docs/store-images/`, `npm run store-images`); change them here first, then
   in the store.

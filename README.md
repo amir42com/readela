@@ -311,7 +311,8 @@ controls and how they are verified:
 
 ```sh
 npm test                 # core rules, stylesheet and site contract
-npm run build            # dist/chrome and dist/firefox
+npm run types            # types of the source, read from its comments
+npm run build            # dist/chrome and dist/firefox; fails past the size limits
 npm run package          # build + archives in dist/packages
 npm run source-package   # source archive of the current commit, for review
 npm run store-images     # store listing images from the built extension
@@ -319,6 +320,7 @@ npm run browsers:firefox # one-time: download Firefox for the tests into .cache/
 npm run test:e2e         # real Chrome and Firefox, temporary profiles
                          # (add -- --browser firefox --without-navigation for the path Firefox 140-146 take)
 npm run perf -- idle     # what a page costs, measured in Chrome (see test/perf/run.mjs)
+npm run perf:check       # fails when the extension takes more than its limits
 ```
 
 `npm run test:e2e` uses the installed Chrome (or `READELA_CHROME`) and the
@@ -329,8 +331,9 @@ is typed or sent there.
 The suite is divided into parts that run at the same time, each in a browser of
 its own. `npm run test:e2e -- --browser chrome --part popup` runs one of them;
 `--part popup,claude` runs two and `--jobs 2` sets how many run at once. The
-parts are listed at the top of `test/e2e/run.mjs`. The unit tests, the build and
-the suite in both browsers also run on GitHub for every pull request
+parts are listed at the top of `test/e2e/run.mjs`. The unit tests, the type
+check, the build, the limits and the suite in both browsers also run on GitHub
+for every pull request
 (`.github/workflows/tests.yml`).
 
 ### Reproducing the store packages
