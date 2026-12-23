@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "full-preflight",
+  "recordPath": "docs/project-preflight/ent-396-foundation-before-0.5.0.json",
+  "recordDate": "2026-12-23",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.27",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "ENT-396",
+    "title": "Readela foundation before 0.5.0: checks that can be trusted, measured limits and a safer structure",
+    "authorizingDecisions": ["DEC-116", "DEC-144", "DEC-160"],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner choice of 2026-12-23, after a full review of the project, to do the foundation work first and the 0.5.0 update after it, and the owner's instruction of the same day to go phase by phase and make the needed changes. It covers this repository's tests, test tools, hosted checks, developer documents, dead code and the division of the page component into smaller files without a change of behaviour. It does not authorize: a version number, a tag, a release or any store step; a new permission, site, site adapter or platform; a change of the privacy documents, the store text or the store images; a change of the repository ruleset; or the deletion of branches."
+  },
+  "baseCommit": "eb79a2b941b0324d0b385b5f0e8d7e2ef4e71fe6",
+  "fullPreflightTrigger": {
+    "fired": true,
+    "triggers": [
+      "the project is materially resumed: it was paused on 2026-11-01 with no next item, and this work unit resumes it"
+    ],
+    "notFired": {
+      "capabilitiesChanged": "No. The declared set stays [\"web-interface\"].",
+      "baselineIdentityChanged": "No. See baselineIdentity; the verifier passed on baseCommit on 2026-12-23.",
+      "architectureOrTrustBoundaryChanged": "No. The hosted checks read the repository with a read-only token and no secret. The page component keeps its behaviour, its host access and its stored forms.",
+      "conformanceOrExceptionsInvalid": "No. Exceptions remain none."
+    }
+  },
+  "verifiedStartingState": {
+    "verifiedOn": "2026-12-23",
+    "main": "eb79a2b941b0324d0b385b5f0e8d7e2ef4e71fe6, the merge of pull request 22, version 0.4.0; the working branch starts there.",
+    "pullRequests": "None open; pull requests 1 to 22 are closed or merged.",
+    "ruleset": "main requires verify and Check attribution. No hosted check runs the tests.",
+    "managerialState": "The Project (Active, Next item ENT-396) and ENT-396 (Active) were read on 2026-12-23."
+  },
+  "scope": {
+    "inScope": [
+      "This record, committed first on the working branch from baseCommit.",
+      "The end-to-end suite: running in Firefox 159 and later, divided into independent parts that run at the same time, with the checks themselves unchanged in what they require of the extension.",
+      "The development-only packages puppeteer-core and @puppeteer/browsers.",
+      "A hosted workflow that runs the unit tests, the build and the end-to-end suite in Chrome and Firefox.",
+      "A type check of the source without a change of language, and limits for the measured cost of a page.",
+      "A one-page plan for a bad store release.",
+      "Removal of code that nothing calls.",
+      "The division of src/page/reader.js into smaller modules along its existing sections, with the same behaviour, the end-to-end suite and the matched test/perf benchmark before and after (DEC-144).",
+      "README and developer documents where they describe the above, dated evidence under docs/evidence/, pull requests, and their merge into main."
+    ],
+    "outOfScope": [
+      "Any change a reader of a page could notice, and every feature of 0.5.0.",
+      "Version number, tag, release, packages for a store and every store step.",
+      "Permissions, match patterns, stored forms, privacy documents, store text and store images.",
+      "The repository ruleset and the deletion of branches, which each need the owner's own yes.",
+      "Changes to declared Capabilities or Exceptions and to the dev-standards pin."
+    ]
+  },
+  "capabilities": {
+    "declared": ["web-interface"],
+    "changedByThisWork": false
+  },
+  "baselineIdentity": {
+    "sourceRepository": "amir42com/dev-standards",
+    "policyRef": "v0.6.0",
+    "policyCommit": "f35e1025bf6cc0fcedbf7528b41a00ceaebf04d8",
+    "sourceBundleSha256": "d885508cd89e21f53577c4b43a1210e812220af91e77c720d001437703d93694",
+    "effectivePolicy": "sha256:b671fdd9a246661e047d243a5611baecca1aaaa0baf85aa2398caee48c6da692"
+  },
+  "exceptions": [],
+  "risk": {
+    "tier": "T2",
+    "note": "Checks that pass without checking anything would give false confidence in every later release: a part of the suite that runs no check, ends without a report, or has no browser fails the run. The division of the page component can alter what a page costs, so it is measured before and after."
+  },
+  "ordering": "This record committed first; the test tools and the suite; the hosted workflow; the type check, limits and documents; the division of the page component last, once the hosted checks guard it. Each pull request passes its own integration Gate.",
+  "gates": {
+    "implementation": {
+      "result": "PASS",
+      "evaluatedOn": "2026-12-23",
+      "covers": "Commits on the working branch from baseCommit within scope.inScope, their push, and pull requests against main. It does not cover a merge.",
+      "basis": [
+        "The owner's choice and instruction of 2026-12-23 cover this scope.",
+        "The Project and ENT-396 were read on 2026-12-23 and agree with the instruction.",
+        "The working branch starts at baseCommit and no other pull request is open.",
+        "This record is the first commit of the work."
+      ]
+    },
+    "integration": {
+      "result": "NOT_YET_EVALUATED",
+      "evaluatedAt": "Before each merge, bound to the exact head and green hosted checks. Recorded in dated evidence."
+    }
+  },
+  "invalidators": [
+    "Work leaves the declared scope: a reader could notice a change, or something packaged other than the structure of the source and unused code would have to change.",
+    "Declared Capabilities or Exceptions change, or the applicable baseline identity changes.",
+    "HEAD stops descending from baseCommit.",
+    "Project Operating Protocol semantics materially change before the work is closed."
+  ]
+}

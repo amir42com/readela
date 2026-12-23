@@ -7,13 +7,21 @@
 // content script are exercised. Every other request the page makes is
 // refused and recorded.
 //
-//   node test/e2e/run.mjs [--browser chrome|firefox] [--live] [--headed]
+//   node test/e2e/run.mjs [--browser chrome|firefox] [--part a,b] [--jobs n] [--live] [--headed]
+//
+// The checks are divided into parts (see PARTS). Each part runs in a process
+// and a browser of its own, several at the same time, and starts from a fresh
+// profile, so no part depends on another. --part runs only the parts named;
+// --jobs sets how many run at once (default 4, or the number of processors
+// when that is lower). A browser named with --browser has to be there: when it
+// is not, the run fails instead of passing with nothing checked.
 //
 // --live additionally opens the real start pages of the supported sites, signed
 // out, without sending anything. It reports what it observed; it is a smoke
 // check, not a substitute for the fixture checks.
 
 import assert from "node:assert/strict";
+import { fork } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -61,6 +69,22 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const selected = option("--browser") ? [option("--browser")] : ["chrome", "firefox"];
+
+// The parts, the longest first so that none is left to run alone at the end:
+// the fixtures each has to have opened, and whether it stores bookmarks.
+const PARTS = {
+  bookmark: { opens: [], bookmarks: true },
+  "long-search": { opens: [CHATGPT_LONG_URL], bookmarks: true },
+  "long-reopened": { opens: [CHATGPT_LONG_URL], bookmarks: true },
+  idle: { opens: [], bookmarks: false, browsers: ["chrome"] },
+  claude: { opens: [LONG_FIXTURE_URL], bookmarks: true },
+  reading: { opens: [], bookmarks: false },
+  components: { opens: [], bookmarks: true },
+  popup: { opens: [], bookmarks: false },
+  // These two start browsers of their own and are not steps of the suite.
+  restart: { alone: true },
+  dark: { alone: true, browsers: ["firefox"] },
+};
 const headless = !flag("--headed");
 // Firefox before version 147 has no Navigation API, and Readela then compares
 // the address on a beat. With this flag Firefox is started without that API,
@@ -115,8 +139,11 @@ async function start(name, firefoxScheme = "light", userDataDir = undefined) {
     executablePath,
     headless,
     userDataDir,
-    // Lets the automation protocol open the extension's own popup page.
+    // Lets the automation protocol open the extension's own popup page: the
+    // argument up to Firefox 158, the variable from 159, which removed the
+    // argument (https://bugzilla.mozilla.org/show_bug.cgi?id=2054896).
     args: ["--remote-allow-system-access"],
+    env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: "1" },
     extraPrefsFirefox: {
       "extensions.webextensions.uuids": JSON.stringify({ [FIREFOX_ADDON_ID]: FIREFOX_UUID }),
       "layout.css.prefers-color-scheme.content-override": firefoxScheme === "dark" ? 0 : 1,
@@ -151,6 +178,21 @@ async function openFixture(browser, requests, address = FIXTURE_URL) {
   return page;
 }
 
+// The popup is set in the system's own font. Windows and macOS each have one;
+// on Linux it is whatever that machine was given, some of them much wider, and
+// what is measured would be the machine. There one font stands in for it:
+// Arial's shapes, made a little narrower as the system fonts of Windows and
+// macOS are. On those two the popup is measured in the system's own font.
+const settlePopupFont = async (popup) => {
+  if (process.platform !== "linux") return;
+  const face = (weight, name) =>
+    `@font-face { font-family: "Popup stand-in"; font-weight: ${weight}; size-adjust: 95%; src: local("Liberation Sans${name}"), local("Arial${name}"); }`;
+  await popup.addStyleTag({
+    content: `${face("100 500", "")} ${face("600 900", " Bold")} body { font-family: "Popup stand-in", sans-serif; }`,
+  });
+  await popup.evaluate(() => document.fonts.ready.then(() => null));
+};
+
 // Firefox moves the tab into its extension process during this navigation and
 // the automation protocol does not report the load, so readiness is checked
 // on the page itself.
@@ -159,6 +201,7 @@ async function loadPopup(popup, popupUrl) {
   await popup.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null, {
     timeout: 15000,
   });
+  await settlePopupFont(popup);
 }
 
 // Firefox does not activate a tab that shows an extension page through the
@@ -190,6 +233,7 @@ async function openStandInPopup(browser, name) {
   });
   await page.goto("https://popup.readela.test/popup.html", { waitUntil: "load" });
   await page.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null);
+  await settlePopupFont(page);
   return page;
 }
 
@@ -542,6 +586,9 @@ async function checkReadingThemes({ name, page, choose, scheme, parts, report })
         // What the browser painted beside the table: the surface up to its
         // margin on both sides, and the site's own page beyond it. No strip
         // of another colour, and none left hanging out.
+        // A scrollbar that fades in and out over the page is no part of what
+        // the page painted there, so it is left out while this is looked at.
+        const unbarred = await page.addStyleTag({ content: "* { scrollbar-width: none !important; }" });
         const beside = await page.evaluate((selector) => {
           const frame = document.querySelector(selector);
           frame.scrollIntoView({ block: "center" });
@@ -556,6 +603,7 @@ async function checkReadingThemes({ name, page, choose, scheme, parts, report })
           const painted = await pixelAt(page, x, beside.y);
           assert.ok(near(painted, rgb(site.surface)), `${label}: beyond the table's margin at ${Math.round(x)} is painted ${painted}, the page is ${rgb(site.surface)}`);
         }
+        await unbarred.evaluate((element) => element.remove());
       }
       // A row of controls inside a response shows nothing but icons, as the
       // site's does: it is the site's, and nothing is painted behind it.
@@ -691,6 +739,10 @@ async function checkTheme({ name, ui, page, scheme, emulate, report, choose }) {
 
   await front(ui);
   await ui.setViewport({ width: 320, height: 640 });
+  // Measured closed, also when a check before this one stopped with it open.
+  await ui.$eval("#help", (element) => {
+    element.open = false;
+  });
   await prepare(ui);
   const shown = await ui.evaluate(() => {
     const pair = (selector) => {
@@ -750,9 +802,18 @@ async function checkTheme({ name, ui, page, scheme, emulate, report, choose }) {
 // ---------------------------------------------------------------------------
 // The checks
 
-async function runSuite(name, browser, popupUrl, input, schemes, report) {
+async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   const steps = [];
+  // The part the steps that follow belong to; null for a step of every part.
+  let belongs = "reading";
+  const begin = async (name, shown = page) => {
+    belongs = name;
+    // Fixtures opened on the way here are not left in front of the page the
+    // part works on: a page out of view gets no animation frames.
+    if (belongs === part) await front(shown);
+  };
   const step = async (title, body) => {
+    if (belongs !== null && belongs !== part) return;
     try {
       await body();
       steps.push({ title, ok: true });
@@ -1492,10 +1553,12 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
       old.replaceWith(fresh);
     }, id);
 
+  popupAddress = `${popupUrl}?tab=${await tabOf("ChatGPT")}`;
+  await begin("bookmark");
+
   await step("Save place saves the response paragraph that holds the selection, as matching metadata only", async () => {
     const tab = await tabOf("ChatGPT");
     assert.ok(Number.isInteger(tab), "the popup can reach the page without a tabs permission");
-    popupAddress = `${popupUrl}?tab=${tab}`;
     await loadPopup(popup, popupAddress);
     await popup.waitForFunction(() => !document.querySelector("#place-save").disabled, { polling: 200 });
     assert.deepEqual(await buttons(), { save: "Save place", saveOff: false, returnOff: true, clearOff: true });
@@ -2541,6 +2604,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     await loadPopup(popup, popupAddress);
   };
 
+  await begin("long-search");
   await step("ChatGPT, long conversation: a place far above is found from the end, where the site first has to load what came before", async () => {
     await openLong();
     await waitForState("Save place · 0 total");
@@ -2727,6 +2791,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     await waitForState("Save place · 0 total");
   });
 
+  await begin("long-reopened");
   await step("ChatGPT, long conversation opened at its end: earlier turns that load unevenly are waited for and the place reached; a load that comes too late, and a look-alike of a turn that is gone, end in not found with the conversation where it was", async () => {
     // The reader saves the closing line of turn 7; the same sentence ends every reply.
     await openLong();
@@ -2826,6 +2891,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     ? "installed popup, real pointer and key input"
     : "installed popup operated through its DOM; keyboard and contrast checked on a stand-in rendering of the same files";
 
+  await begin("popup");
   await step("the popup is fully operable from the keyboard with a visible focus indicator", async () => {
     await front(ui);
     if (input) await loadPopup(popup, popupAddress);
@@ -2969,6 +3035,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
       return facts;
     }, UNITS);
 
+  await begin("components", parts);
   await step("ChatGPT components: text is read as text; every other part of the reply is a unit of the site's, and nothing inside one is marked", async () => {
     await waitForMark(parts, "#k-p-fa", "rtl");
     const marks = await parts.evaluate((units) => {
@@ -3328,6 +3395,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     await front(claude);
   };
 
+  await begin("claude", claude);
   await step("Claude: the content script runs on claude.ai and reads message content only", async () => {
     await waitForMark(claude, "#c-p-en-start", "rtl");
     const outside = ["#c-ui-p", "#c-nav-title", "#c-page-button", "#c-composer", "#c-input", "#c-input-p", "#c-send"];
@@ -3958,6 +4026,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
   // -------------------------------------------------------------------------
   // The popup itself
 
+  await begin("popup");
   await step("popup: reading comes first; a selected choice, the keyboard focus and the off state are told apart without an underline", async () => {
     await front(ui);
     if (input) await loadPopup(popup, popupAddress);
@@ -4396,6 +4465,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
       const target = await browser.waitForTarget((one) => one.type() === "page" && new URL(one.url()).pathname === "/popup/popup.html" && new URL(one.url()).search === "", { timeout: 10000 });
       const opened = await target.asPage();
       await opened.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null && document.querySelector("#place-note").textContent !== "", { polling: 100 });
+      await settlePopupFont(opened);
       await sleep(400);
       const facts = await opened.evaluate(() => {
         const footer = document.querySelector("#publisher").getBoundingClientRect();
@@ -4435,6 +4505,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     );
   }
 
+  await begin("idle");
   if (name === "chrome") {
     // What the content script runs is read from a trace of the page's own
     // process: every call into a file of the extension's is recorded there.
@@ -4462,7 +4533,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
           const extension = globalThis.browser ?? globalThis.chrome;
           await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", ...values } });
         }, preferences);
-      assert.deepEqual((await storedMarks()).items, [], "no bookmark is stored");
+      assert.deepEqual((await storedMarks())?.items ?? [], [], "no bookmark is stored");
 
       // On, with the defaults: the page is in view and has settled. This
       // browser reports a change of address itself, so nothing is polled.
@@ -4520,6 +4591,7 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     });
   }
 
+  belongs = null;
   await step("the extension makes no network request", async () => {
     // Inline data: resources never reach the network and are not counted.
     const unexpected = requests.filter((url) => !(url in FIXTURES) && !url.startsWith("data:") && !EXTENSION_FILE.test(url));
@@ -4528,16 +4600,25 @@ async function runSuite(name, browser, popupUrl, input, schemes, report) {
     for (const url of requests.filter((entry) => EXTENSION_FILE.test(entry))) {
       assert.match(url, /\/fonts\/(?:Vazirmatn-NL-wght|InterVariable|InterVariable-Italic)\.woff2$/, url);
     }
-    assert.ok([FIXTURE_URL, CLAUDE_FIXTURE_URL, LONG_FIXTURE_URL, CHATGPT_LONG_URL].every((address) => requests.includes(address)));
+    assert.ok([FIXTURE_URL, CLAUDE_FIXTURE_URL, ...PARTS[part].opens].every((address) => requests.includes(address)));
     const stored = await popup.evaluate(async () => {
       const api = globalThis.browser ?? globalThis.chrome;
       return api.storage.local.get(null);
     });
-    assert.deepEqual(Object.keys(stored).sort(), ["readela.marks", "readela.preferences"], "only preferences and saved places are stored");
-    assert.deepEqual(Object.keys(stored["readela.preferences"]).sort(), [
-      "direction", "enabled", "font", "size", "spacing", "theme", "version",
-    ]);
-    assert.deepEqual(stored["readela.marks"], { version: 2, items: [] });
+    const { bookmarks } = PARTS[part];
+    if (!bookmarks) assert.equal(stored["readela.marks"], undefined, "no bookmark was made and none is stored");
+    assert.deepEqual(
+      Object.keys(stored).filter((key) => key !== "readela.preferences"),
+      bookmarks ? ["readela.marks"] : [],
+      "only preferences and saved places are stored",
+    );
+    // A part that changes no setting leaves the defaults, which are not stored.
+    if (stored["readela.preferences"] !== undefined) {
+      assert.deepEqual(Object.keys(stored["readela.preferences"]).sort(), [
+        "direction", "enabled", "font", "size", "spacing", "theme", "version",
+      ]);
+    }
+    if (bookmarks) assert.deepEqual(stored["readela.marks"], { version: 2, items: [] });
   });
 
   report.fixtureRequests = [...new Set(requests)].map((url) => (url.startsWith("data:") ? `${url.slice(0, 24)}…` : url));
@@ -4703,36 +4784,44 @@ async function checkRestart(name) {
 
 // ---------------------------------------------------------------------------
 
-mkdirSync(results, { recursive: true });
-const summary = { startedAt: new Date().toISOString(), browsers: {} };
-let failed = false;
+// One part, in this process. What it found goes to the process that started it.
 
-for (const name of selected) {
-  console.log(`\n${name}`);
-  const report = {};
-  summary.browsers[name] = report;
-  let started;
-  try {
-    started = await start(name);
-  } catch (error) {
-    report.unavailable = `could not start or install the extension: ${String(error?.message ?? error).split("\n")[0]}`;
-    console.log(`  not run: ${report.unavailable}`);
-    failed = true;
-    continue;
+async function runPart(name, part) {
+  const report = { steps: [] };
+  const alone = async (title, body) => {
+    try {
+      await body();
+      report.steps.push({ title, ok: true });
+      console.log(`  ok    ${title}`);
+    } catch (error) {
+      const detail = String(error?.message ?? error).split("\n").slice(0, 12).join("\n");
+      report.steps.push({ title, ok: false, error: detail });
+      console.log(`  FAIL  ${title}\n        ${detail}`);
+    }
+  };
+
+  if (part === "restart") {
+    await alone("a saved place survives a restart of the browser and is returned to afterwards", () => checkRestart(name));
+    return report;
   }
-  if (started.unavailable) {
-    report.unavailable = started.unavailable;
-    console.log(`  not run: ${report.unavailable}`);
-    continue;
-  }
-  const { browser, popupUrl } = started;
+
+  // A launch for the dark theme, where it cannot be switched at runtime.
+  const started = await start(name, part === "dark" ? "dark" : "light");
+  if (started.unavailable) return { unavailable: started.unavailable, steps: [] };
+  const { browser, popupUrl, input } = started;
   try {
     report.version = await browser.version();
     report.headless = headless;
-    console.log(`  ${report.version}${headless ? " (headless)" : ""}`);
-    report.steps = await runSuite(name, browser, popupUrl, started.input, started.input ? ["light", "dark"] : ["light"], report);
-    if (report.steps.some((entry) => !entry.ok)) failed = true;
-    if (flag("--live")) {
+    if (part === "dark") {
+      await alone("dark theme: popup contrast and 320px fit; Paper and Night at 10:1 on the reading surface only", async () => {
+        const page = await openFixture(browser, []);
+        await waitForMark(page, "#p-en-start", "rtl");
+        const ui = await openStandInPopup(browser, name);
+        const popup = await openPopup(browser, popupUrl);
+        const choose = (group, value) => popup.$eval(`input[name="${group}"][value="${value}"]`, (element) => element.click());
+        await checkTheme({ name, ui, page, scheme: "dark", emulate: false, report, choose });
+      });
+    } else if (part === "live") {
       const popup = await openPopup(browser, popupUrl);
       await popup.$eval('input[name="size"][value="110"]', (element) => element.click());
       report.live = {};
@@ -4740,54 +4829,101 @@ for (const name of selected) {
         report.live[label] = await runLive(name, browser, address, label);
         console.log(`  live ${label}: ${JSON.stringify(report.live[label])}`);
       }
-      await popup.$eval('input[name="size"][value="page"]', (element) => element.click());
-      await popup.close();
+    } else {
+      report.steps = await runSuite(name, part, browser, popupUrl, input, input ? ["light", "dark"] : ["light"], report);
     }
   } finally {
     await browser.close();
   }
-
-  {
-    const title = "a saved place survives a restart of the browser and is returned to afterwards";
-    try {
-      await checkRestart(name);
-      report.steps.push({ title, ok: true });
-      console.log(`  ok    ${title}`);
-    } catch (error) {
-      failed = true;
-      const detail = String(error?.message ?? error).split("\n").slice(0, 12).join("\n");
-      report.steps.push({ title, ok: false, error: detail });
-      console.log(`  FAIL  ${title}\n        ${detail}`);
-    }
-  }
-
-  if (!started.input) {
-    // Second launch for the dark theme, which cannot be switched at runtime here.
-    const dark = await start(name, "dark");
-    try {
-      const page = await openFixture(dark.browser, []);
-      await waitForMark(page, "#p-en-start", "rtl");
-      const ui = await openStandInPopup(dark.browser, name);
-      const popup = await openPopup(dark.browser, dark.popupUrl);
-      const choose = (group, value) =>
-        popup.$eval(`input[name="${group}"][value="${value}"]`, (element) => element.click());
-      const title = "dark theme: popup contrast and 320px fit; Paper and Night at 10:1 on the reading surface only";
-      try {
-        await checkTheme({ name, ui, page, scheme: "dark", emulate: false, report, choose });
-        report.steps.push({ title, ok: true });
-        console.log(`  ok    ${title}`);
-      } catch (error) {
-        failed = true;
-        report.steps.push({ title, ok: false, error: String(error?.message ?? error) });
-        console.log(`  FAIL  ${title}
-        ${String(error?.message ?? error)}`);
-      }
-    } finally {
-      await dark.browser.close();
-    }
-  }
+  return report;
 }
 
-writeFileSync(path.join(results, "e2e-report.json"), `${JSON.stringify(summary, null, 2)}\n`);
-console.log(`\nreport: ${path.relative(root, path.join(results, "e2e-report.json"))}`);
-process.exitCode = failed ? 1 : 0;
+// ---------------------------------------------------------------------------
+// Every part in a process of its own, several at a time
+
+const PART_LIMIT_MS = 300000;
+
+function runInProcess(name, part) {
+  return new Promise((resolve) => {
+    const began = Date.now();
+    const child = fork(fileURLToPath(import.meta.url), [...args, "--one-part", `${name}/${part}`], { silent: true });
+    let said = "";
+    let report = null;
+    // A browser that no longer answers does not hold up the run.
+    const limit = setTimeout(() => {
+      said += `\n  stopped after ${PART_LIMIT_MS / 1000} s`;
+      child.kill();
+    }, PART_LIMIT_MS);
+    child.stdout.on("data", (chunk) => (said += chunk));
+    child.stderr.on("data", (chunk) => (said += chunk));
+    child.on("message", (message) => (report = message));
+    child.on("close", (code) => {
+      clearTimeout(limit);
+      const seconds = Math.round((Date.now() - began) / 1000);
+      // A part that ended without a report, or reported no check, has not passed.
+      report ??= { steps: [{ title: `${part}: the part ran to its end`, ok: false, error: `ended with code ${code} and no report` }] };
+      if (!report.unavailable && part !== "live" && report.steps.length === 0) report.steps.push({ title: `${part}: the part has checks`, ok: false, error: "none ran" });
+      console.log(`\n${name}, ${part}: ${report.unavailable ? `not run, ${report.unavailable}` : `${seconds} s`}\n${said.trimEnd()}`);
+      resolve({ name, part, seconds, report });
+    });
+  });
+}
+
+async function main() {
+  const wanted = option("--part")?.split(",") ?? [...Object.keys(PARTS), ...(flag("--live") ? ["live"] : [])];
+  for (const part of wanted) if (part !== "live" && !(part in PARTS)) throw new Error(`no part "${part}"; the parts are ${Object.keys(PARTS).join(", ")}`);
+  const queue = wanted.flatMap((part) => selected.filter((name) => (PARTS[part]?.browsers ?? selected).includes(name)).map((name) => [name, part]));
+  const jobs = Math.max(1, Number(option("--jobs") ?? Math.min(4, os.availableParallelism())));
+
+  const began = Date.now();
+  const done = [];
+  const work = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) done.push(await runInProcess(...next));
+  };
+  await Promise.all(Array.from({ length: jobs }, work));
+
+  const summary = { startedAt: new Date(began).toISOString(), seconds: Math.round((Date.now() - began) / 1000), jobs, browsers: {} };
+  let failed = false;
+  for (const name of selected) {
+    const mine = done.filter((entry) => entry.name === name);
+    const missing = mine.find((entry) => entry.report.unavailable);
+    if (missing || mine.length === 0) {
+      summary.browsers[name] = { unavailable: missing?.report.unavailable ?? "no part of the run is for this browser" };
+      console.log(`\n${name}: not run: ${summary.browsers[name].unavailable}`);
+      if (option("--browser")) failed = true;
+      continue;
+    }
+    const steps = mine.flatMap(({ part, report }) => report.steps.map((entry) => ({ part, ...entry })));
+    const bad = steps.filter((entry) => !entry.ok);
+    if (bad.length > 0) failed = true;
+    summary.browsers[name] = {
+      version: mine.find((entry) => entry.report.version)?.report.version,
+      headless,
+      passed: steps.length - bad.length,
+      failed: bad.length,
+      steps,
+      parts: Object.fromEntries(mine.map(({ part, seconds, report }) => [part, { seconds, ...report, steps: undefined }])),
+    };
+    console.log(`\n${name} ${summary.browsers[name].version}: ${steps.length - bad.length} passed, ${bad.length} failed`);
+    for (const entry of bad) console.log(`  FAIL  ${entry.part}: ${entry.title}`);
+  }
+  writeFileSync(path.join(results, "e2e-report.json"), `${JSON.stringify(summary, null, 2)}\n`);
+  console.log(`\n${summary.seconds} s; report: ${path.relative(root, path.join(results, "e2e-report.json"))}`);
+  process.exitCode = failed ? 1 : 0;
+}
+
+mkdirSync(results, { recursive: true });
+if (option("--one-part")) {
+  const [name, part] = option("--one-part").split("/");
+  let report;
+  try {
+    report = await runPart(name, part);
+  } catch (error) {
+    const detail = String(error?.stack ?? error).split("\n").slice(0, 12).join("\n");
+    console.log(`  FAIL  ${part}: could not start or finish\n        ${detail}`);
+    report = { steps: [{ title: `${part}: started and finished`, ok: false, error: detail }] };
+  }
+  process.send(report, () => process.disconnect());
+} else {
+  await main();
+}

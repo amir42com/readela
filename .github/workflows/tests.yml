@@ -1,0 +1,60 @@
+# The tests, on every push to main and on every pull request that is ready:
+# the unit tests and the build, and the end-to-end suite in the Chrome of the
+# runner and in the current stable Firefox. The pages in it are synthetic and
+# every other address is refused, so nothing is sent to the supported sites.
+# These are the runner's browsers; they do not replace the owner's check on the
+# signed-in sites.
+name: tests
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests and build
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+
+  e2e:
+    name: End to end (${{ matrix.browser }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run build
+      - name: Download Firefox
+        if: matrix.browser == 'firefox'
+        run: npm run browsers:firefox
+      - run: npm run test:e2e -- --browser ${{ matrix.browser }}
