@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "light-assertion",
+  "recordPath": "docs/project-preflight/ent-405-readela-0.5.0-release.json",
+  "recordDate": "2026-12-23",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.27",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "ENT-405",
+    "title": "Readela 0.5.0 release: the version, shorter store text, new store images, the packages of the frozen commit, the tag and the release, and both stores",
+    "authorizingDecisions": [
+      "DEC-116",
+      "DEC-144",
+      "DEC-160"
+    ],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner instruction of 2026-12-23, after trying the build of pull request 26 and reporting that everything is good: make the version, open the store dashboards in the owner's browsers, shorten the descriptions so that a reader understands them easily, change the screenshots, and do all of it without asking again. It covers: raising the version to 0.5.0; the store listing kit, the store images and README for 0.5.0; merging into main once the integration Gate passes; the packages and the source archive of the frozen commit; a v0.5.0 tag and a release carrying the three archives; and entering the package, the text and the images in both stores and submitting them. It does not authorize: a change of what the extension does, requests, reads or stores; credentials, agreements or identity checks of a provider, which stay the owner's own steps."
+  },
+  "baseCommit": "531566c14b1935ba6f7591285c8453ebbb919d49",
+  "parentPreflight": {
+    "record": "docs/project-preflight/ent-403-readela-0.5.0-build.json",
+    "reused": false,
+    "reason": "That record placed the version number, the tag, the release, the store text, the store images and every store step out of scope. The release is that work, separately bounded and authorized. The parent stays the record for what it covers and is not edited."
+  },
+  "scope": {
+    "inScope": [
+      "This record, committed first on the working branch from baseCommit.",
+      "package.json and package-lock.json: version 0.5.0. The manifest description: the new short summary, which the Chrome Web Store shows.",
+      "docs/store-listing.md: shorter text for both stores, release notes and reviewer notes for 0.5.0. README.md where it names the version.",
+      "docs/store-images/ and the scripts that make them: five new images from the 0.5.0 build.",
+      "Dated evidence under docs/evidence/, pull requests, and their merge into main.",
+      "From the frozen commit on main: the Chrome and Firefox packages, the source archive, their digests and the release checks.",
+      "An annotated tag v0.5.0 on the frozen commit and a release that carries the three archives.",
+      "The Chrome Web Store and Firefox Add-ons: package, text, images and submission, in the owner's signed-in browser."
+    ],
+    "outOfScope": [
+      "What runs in a page, the popup, the background component, permissions, match patterns, web-accessible resources, stored forms, fonts and icons.",
+      "The privacy documents, which describe 0.5.0 since the build.",
+      "The amir42.com website, which has its own repository and project.",
+      "Changes to declared Capabilities or Exceptions, the dev-standards pin and the repository ruleset."
+    ]
+  },
+  "fullPreflightTrigger": {
+    "fired": false,
+    "assessment": {
+      "projectStartedOrResumed": "No. The project is in continuous work since ENT-396 on the same day.",
+      "capabilitiesChanged": "No. The declared set stays [\"web-interface\"].",
+      "baselineIdentityChanged": "No. dev-standards v0.6.0 at f35e1025bf6cc0fcedbf7528b41a00ceaebf04d8, effective policy sha256:b671fdd9a246661e047d243a5611baecca1aaaa0baf85aa2398caee48c6da692; the verifier passed on baseCommit on 2026-12-23.",
+      "protocolChanged": "No. Revision v1.27, as in the parent record of the same day.",
+      "architectureOrTrustBoundaryChanged": "No. The packages are those assessed under the parent record with a new version number; publication goes to the same Firefox add-on and Chrome Web Store item, with the same permissions and data-collection declaration.",
+      "scopeExpandedBeyondCurrentPreflight": "Not applicable; see parentPreflight.",
+      "conformanceOrExceptionsInvalid": "No. Exceptions remain none."
+    }
+  },
+  "verifiedStartingState": {
+    "verifiedOn": "2026-12-23",
+    "main": "531566c14b1935ba6f7591285c8453ebbb919d49, the merge of pull request 26 (the 0.5.0 build), version 0.4.0; the working branch starts there, clean.",
+    "pullRequests": "None open; pull requests 1 to 26 are merged.",
+    "tagsAndReleases": "v0.2.0, v0.2.1, v0.3.0 and v0.4.0, each with a release; no v0.5.0 tag.",
+    "publicListings": "Firefox Add-ons product page read on 2026-12-23 in the owner's signed-in browser: the text of 0.4.0. Chrome Web Store: not read on that day.",
+    "managerialState": "The Project (Active) and ENT-403 were read on 2026-12-23; ENT-403 is Done on the owner's report, and ENT-405 (Active) is the Project's Next item."
+  },
+  "risk": {
+    "tier": "T2",
+    "note": "A published store version can only be superseded, so every file submitted is built from one frozen commit on main and bound to it by SHA-256, and the product page on Firefox Add-ons is changed only after the version it describes is public."
+  },
+  "ordering": "This assertion committed first; the version, the copy, the images and the dated evidence after it; integration Gate bound to the exact head and green hosted checks, the end-to-end suite among them; merge; that merge commit frozen; packages and source archive built from a clean clone and hashed; tag and release on the frozen commit; both stores; close-out evidence from what the stores show.",
+  "gates": {
+    "implementation": {
+      "result": "PASS",
+      "evaluatedOn": "2026-12-23",
+      "covers": "Commits on the working branch from baseCommit within scope.inScope, their push, and a pull request against main. It does not cover the merge, the tag or the release.",
+      "basis": [
+        "The owner's instruction of 2026-12-23 covers this scope.",
+        "The Project was read on 2026-12-23 and agrees with the instruction.",
+        "The working branch starts at baseCommit and no other pull request is open.",
+        "This record is the first commit of the work."
+      ]
+    },
+    "integration": {
+      "result": "NOT_YET_EVALUATED",
+      "evaluatedAt": "Before the merge, bound to the exact head and green hosted checks. Recorded in dated evidence."
+    },
+    "release": {
+      "result": "NOT_YET_EVALUATED",
+      "evaluatedAt": "Before the tag, bound to the frozen commit and the digests of its packages. Recorded in dated evidence."
+    }
+  },
+  "invalidators": [
+    "Work leaves the declared scope: anything packaged other than the version number and the manifest description would have to change.",
+    "A release check or the end-to-end suite fails on the frozen commit.",
+    "Declared Capabilities or Exceptions change, or the applicable baseline identity changes.",
+    "HEAD stops descending from baseCommit before the merge.",
+    "Project Operating Protocol semantics materially change before the work is closed."
+  ]
+}
