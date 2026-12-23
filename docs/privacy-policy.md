@@ -3,9 +3,11 @@
 **Readela by Amir42**: browser extension for Chrome and Firefox, including
 Firefox for Android. This policy applies from version 0.2.0. It was changed on
 2026-10-13 to describe version 0.3.0, and on 2026-10-31 to add Firefox for
-Android, which Readela supports from version 0.4.0. Where a statement applies only from version 0.3.0, it
-says so. Its history is visible in the public repository, and the technical
-controls behind it are in
+Android, which Readela supports from version 0.4.0, and on 2026-12-23 to
+describe version 0.5.0. Where a statement applies only from a later version, it
+says so. From version 0.5.0 the popup calls a bookmark "my place"; it is the
+same thing, and this policy keeps the word bookmark. Its history is visible in
+the public repository, and the technical controls behind it are in
 [privacy-and-permissions.md](privacy-and-permissions.md).
 
 ## In short
@@ -58,12 +60,14 @@ the extension.
 
 - **Your settings:** whether Readela is on, the direction mode, and your font,
   text size and line spacing choices; from version 0.3.0 also the reading
-  appearance. The same settings apply on both supported sites.
+  appearance, and from version 0.5.0 also the text width. The same settings
+  apply on both supported sites.
 - **Your bookmarks (from version 0.3.0):** only when you choose Save place or
-  Update (in the popup, or with the shortcut you gave the command), Readela
-  saves where you stopped in that conversation, at most 1000 bookmarks and one
-  per conversation. At that number Readela tells you and bookmarks no further
-  conversation until you remove one; it never removes a bookmark by itself. A
+  Update, from version 0.5.0 Save my place or Move here (in the popup, or with
+  the shortcut you gave the command), Readela saves where you stopped in that
+  conversation, at most 1000 bookmarks and one per conversation. At that number
+  Readela tells you and bookmarks no further conversation until you remove one;
+  it never removes a bookmark by itself. A
   bookmark does not contain the
   text of the paragraph, the title or the address of the conversation. It contains
   short one-way fingerprints — of the conversation's identifier, of the
@@ -112,9 +116,16 @@ your browser. Firefox for Android has no such commands; there you use the
 popup. A small background part of the extension passes such a command
 to the page, and it is the one place that writes your bookmarks to the
 browser's storage on your device, one change at a time, so that two tabs
-cannot overwrite one another. It does nothing else: it makes no network
-request, runs only when a command or a change arrives, and keeps nothing of
-its own. The current manifest and source code are public, so these statements
+cannot overwrite one another. From version 0.5.0 it also opens one page of the
+extension's own, once, after you install it, where you can pick a look. It does
+nothing else: it makes no network request, runs only when a command or a change
+arrives or when Readela is installed, and keeps nothing of its own.
+
+From version 0.5.0 the popup and that page have links to ChatGPT, Claude, our
+website and the public page for reporting a problem. They are ordinary links:
+nothing is requested until you follow one, and Readela adds nothing about you
+to it. The popup also has a button that reloads the tab you are on; it does so
+only when you press it. The current manifest and source code are public, so these statements
 can be checked.
 
 ## Store disclosures

@@ -7,7 +7,7 @@
 // Chrome profile, the synthetic pages of scripts/lib/store-pages.mjs are
 // served at addresses the extension matches, the settings are stored as the
 // popup stores them, and the pages and the popup are captured as the browser
-// renders them. A bookmark is saved by the popup's own button. Nothing the
+// renders them. A place is saved by the popup's own button. Nothing the
 // extension shows is drawn by hand.
 //
 // Each listing image is a frame around such captures: a line that says what
@@ -77,7 +77,7 @@ if (!executablePath) throw new Error("no Chrome executable found (set READELA_CH
 mkdirSync(output, { recursive: true });
 mkdirSync(checks, { recursive: true });
 
-const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless: true, pipe: true, enableExtensions: true });
+const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless: true, pipe: true, enableExtensions: true, protocolTimeout: 30_000 });
 const id = await browser.installExtension(extensionPath);
 const popupUrl = `chrome-extension://${id}/popup/popup.html`;
 const served = Object.fromEntries(Object.values(PAGES).map(({ url, html }) => [url, html]));
@@ -119,7 +119,7 @@ await loadPopup("light");
 
 // The settings, stored as the popup stores them.
 const PREFERENCES = "readela.preferences";
-const ORIGINAL = { enabled: true, direction: "page", theme: "page", font: "page", size: "page", spacing: "page" };
+const ORIGINAL = { enabled: true, direction: "page", theme: "page", font: "page", size: "page", spacing: "page", width: "page" };
 const choose = (change) =>
   popup.evaluate(
     async (key, next) => {
@@ -195,11 +195,11 @@ const capture = async (page, expected) => {
 // The popup as it stands, whole, for the conversation in one tab.
 async function capturePopup(scheme, tab, expected) {
   await loadPopup(scheme, tab);
-  await until(popup, () => document.querySelector("#place-note").textContent !== "");
+  await until(popup, () => document.querySelector("#state-note").textContent === "Working on this page");
   const state = await popup.evaluate(() => ({
     theme: document.documentElement.getAttribute("data-theme"),
     chosen: Object.fromEntries([...document.querySelectorAll("#settings input:checked")].map((input) => [input.name, input.value])),
-    save: document.querySelector("#place-save").textContent,
+    save: document.querySelector("#place-save-text").textContent,
     note: document.querySelector("#place-note").textContent,
     total: document.querySelector("#place-total").textContent,
     height: Math.ceil(document.body.getBoundingClientRect().height),
@@ -207,6 +207,8 @@ async function capturePopup(scheme, tab, expected) {
   }));
   for (const [name, value] of Object.entries(expected)) assert.equal(state.chosen[name], value, `the popup shows ${name} as stored`);
   assert.equal(state.scrolls, false, "the popup is shown whole");
+  // A tab that is not in front may never paint a picture of itself.
+  await popup.bringToFront();
   const shot = Buffer.from(await popup.screenshot({ type: "png", clip: { x: 0, y: 0, width: POPUP_WIDTH, height: state.height } }));
   return { shot, state, size: png(shot) };
 }
@@ -227,18 +229,18 @@ const tabOfPage = () =>
     return answers.length === 1 ? answers[0] : null;
   });
 
-// Bookmark the paragraph marked for it, as a reader does: select text in it
-// and press the popup's Save place.
+// Save the paragraph marked for it, as a reader does: select text in it and
+// press the popup's Save my place.
 async function savePlace(page, scheme) {
   const tab = await tabOfPage();
   assert.ok(Number.isInteger(tab), "one listing page is open");
   await page.evaluate(() => getSelection().selectAllChildren(document.querySelector("#saved")));
   await loadPopup(scheme, tab);
-  await until(popup, () => !document.querySelector("#place-save").disabled);
+  await until(popup, () => !document.querySelector("#place").hidden);
   const before = await popup.$eval("#place-note", (note) => note.textContent);
   await popup.$eval("#place-save", (button) => button.click());
   await until(popup, (was) => document.querySelector("#place-note").textContent !== was, before);
-  assert.equal(await popup.$eval("#place-note", (note) => note.textContent), "Bookmark saved.");
+  assert.equal(await popup.$eval("#place-note", (note) => note.textContent), "Place saved. It has the same mark on the page.");
   await page.evaluate(() => getSelection().removeAllRanges());
   // The emphasis that follows a save lasts a moment; the picture is taken after it.
   await until(page, () => document.querySelector("#saved").hasAttribute("data-readela-mark") && document.querySelector("[data-readela-flash]") === null);
@@ -436,7 +438,7 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   assert.deepEqual({ saved: seen.saved, savedRows: seen.savedRows }, { saved: 1, savedRows: 3 }, "one place is marked and three rows have a bookmark");
   const shot = await capture(page, pixels(beside));
   const { shot: popupShot, state } = await capturePopup("dark", tab, settings);
-  assert.deepEqual({ save: state.save, note: state.note, total: state.total }, { save: "Update", note: "A bookmark is saved in this conversation.", total: "3 total" });
+  assert.deepEqual({ save: state.save, note: state.note, total: state.total }, { save: "Move here", note: "", total: "3 conversations" });
   const stored = await popup.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
   assert.ok(!/Return brings|paragraph of|readela-listing/.test(stored), "what is stored holds no text and no address");
   await page.close();

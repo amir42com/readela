@@ -11,6 +11,7 @@ import {
   SIZE_CHOICES,
   SPACING_CHOICES,
   THEMES,
+  WIDTH_CHOICES,
   resolveTypography,
 } from "../core/index.js";
 
@@ -21,6 +22,7 @@ export const MARK = Object.freeze({
   ltr: "data-readela-ltr",
   align: "data-readela-align",
   mirror: "data-readela-mirror",
+  column: "data-readela-column",
   sheet: "data-readela-sheet",
   island: "data-readela-island",
   unit: "data-readela-unit",
@@ -31,6 +33,7 @@ export const MARK = Object.freeze({
   font: "data-readela-font",
   size: "data-readela-size",
   spacing: "data-readela-spacing",
+  width: "data-readela-width",
   theme: "data-readela-theme",
 });
 
@@ -40,6 +43,7 @@ export const ELEMENT_MARKS = Object.freeze([
   MARK.ltr,
   MARK.align,
   MARK.mirror,
+  MARK.column,
   MARK.sheet,
   MARK.island,
   MARK.unit,
@@ -52,6 +56,7 @@ export const ROOT_MARKS = Object.freeze({
   font: MARK.font,
   size: MARK.size,
   spacing: MARK.spacing,
+  width: MARK.width,
   theme: MARK.theme,
 });
 
@@ -76,6 +81,12 @@ export const SITE_PROPERTIES = Object.freeze({
   text: "--readela-site-text",
   font: "--readela-site-font",
 });
+
+/**
+ * Custom property set on the root element while the text is set wider than
+ * the site's column: the room there is for it, as measured.
+ */
+export const ROOM_PROPERTY = "--readela-room";
 
 /**
  * Custom property set on a part of a response that keeps the site's
@@ -106,6 +117,12 @@ const CONTAINERS = "ul, ol, table, blockquote";
 // Direct children of a reading surface that are part of the text flow without
 // being reading blocks; they follow the surface instead of becoming islands.
 export const FLOWING = "hr, br, math, .katex, .katex-display, mjx-container";
+
+// How far a reading surface reaches beyond its text: above and below, and
+// what is added to that at the sides.
+const SURFACE_AROUND = "0.875rem";
+const SURFACE_BESIDE = "0.875rem";
+const SURFACE_SIDE = "1.75rem";
 
 function themeRules() {
   const themed = `html[${MARK.theme}]`;
@@ -143,17 +160,19 @@ function themeRules() {
   }
 
   rules.push(
-    // The reading surface: the root of a response's text. The spread shadow
-    // gives it a margin of its own colour without moving anything.
+    // The reading surface: the root of a response's text. The shadows give it
+    // a margin of its own colour, wider to the sides than above and below,
+    // with round corners, without moving anything. Where the window leaves
+    // less room than that, the surface reaches the edge.
     `${sheet} { background-color: var(--readela-surface) !important; color: var(--readela-text) !important; }`,
-    `${sheet}:not([${MARK.sheet}="inner"]) { box-shadow: 0 0 0 0.625rem var(--readela-surface) !important; border-radius: 0.25rem !important; }`,
+    `${sheet}:not([${MARK.sheet}="inner"]) { box-shadow: 0 0 0 ${SURFACE_AROUND} var(--readela-surface), ${SURFACE_BESIDE} 0 0 ${SURFACE_AROUND} var(--readela-surface), -${SURFACE_BESIDE} 0 0 ${SURFACE_AROUND} var(--readela-surface) !important; border-radius: 0.25rem !important; }`,
     // A wrapper that holds reading blocks (around a table) is part of the
     // surface at whatever width the site gives it. Where it is wider than the
     // text, it carries the surface with it: the same margin to its sides and
     // the same corners, so no strip or square corner shows beyond the text.
     // Only the outermost wrapper paints; nothing is clipped, and it scrolls
     // as the site made it.
-    `${themed} [${MARK.sheet}=""] > [${MARK.sheet}="inner"] { box-shadow: 0.625rem 0 0 var(--readela-surface), -0.625rem 0 0 var(--readela-surface) !important; border-radius: 0.25rem !important; }`,
+    `${themed} [${MARK.sheet}=""] > [${MARK.sheet}="inner"] { box-shadow: ${SURFACE_SIDE} 0 0 var(--readela-surface), -${SURFACE_SIDE} 0 0 var(--readela-surface) !important; border-radius: 0.25rem !important; }`,
     `${themed} [${MARK.sheet}="inner"] [${MARK.sheet}="inner"] { background-color: transparent !important; }`,
 
     // Reading text takes the theme's colours whatever the site gave it, and
@@ -197,6 +216,9 @@ function themeRules() {
   return rules;
 }
 
+// The shape of the saved place, on the page and in the site's lists alike.
+const RIBBON = "polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%)";
+
 // A conversation that has a saved place, in the site's own lists: a small
 // filled bookmark at the start of its row. The shape says it, not the colour
 // alone. It is drawn from the link without taking part in the row's layout
@@ -209,7 +231,7 @@ function rowRules() {
     `  inset-inline-start: 0 !important; inset-block-start: 50% !important;`,
     `  inline-size: 0.5rem !important; block-size: 0.875rem !important; margin: -0.4375rem 0 0 !important;`,
     `  padding: 0 !important; border: 0 !important; border-radius: 1px !important; opacity: 1 !important;`,
-    `  background: ${PAGE_MARK.mark} !important; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%) !important;`,
+    `  background: ${PAGE_MARK.mark} !important; clip-path: ${RIBBON} !important;`,
     `  transform: none !important; pointer-events: none !important;`,
     `}`,
     // Where a site's row leaves no room before its text, the bookmark sits
@@ -224,18 +246,26 @@ function markRules() {
   const bar = `var(--readela-mark, ${PAGE_MARK.mark})`;
   const tint = `var(--readela-mark-tint, ${PAGE_MARK.markTint})`;
   return [
-    // The saved place: a tinted block with a bar on its leading edge. Both
-    // are drawn outside the text box, so nothing moves.
-    `${place} { position: relative !important; background-color: ${tint} !important; box-shadow: 0 0 0 0.375rem ${tint} !important; border-radius: 0.125rem !important; }`,
+    // The saved place: a softly tinted block with a ribbon before it, the
+    // same ribbon its conversation has in the site's list. Both are drawn
+    // outside the text box, so nothing moves.
+    `${place} { position: relative !important; background-color: ${tint} !important; box-shadow: 0 0 0 0.25rem ${tint}, 0.375rem 0 0 0.25rem ${tint}, -0.375rem 0 0 0.25rem ${tint} !important; border-radius: 0.25rem !important; }`,
     `${place}::before {`,
     `  content: "" !important; position: absolute !important; display: block !important;`,
-    `  inset-block: -0.375rem !important; inset-inline: -0.875rem auto !important;`,
-    `  inline-size: 0.3125rem !important; block-size: auto !important;`,
-    `  margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0.1875rem !important;`,
-    `  background: ${bar} !important; opacity: 1 !important; transform: none !important; pointer-events: none !important;`,
+    `  inset-block: 0.25rem auto !important; inset-inline: -1.375rem auto !important;`,
+    `  inline-size: 0.625rem !important; block-size: 1.0625rem !important;`,
+    `  margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;`,
+    `  background: ${bar} !important; clip-path: ${RIBBON} !important; opacity: 1 !important; transform: none !important; pointer-events: none !important;`,
     `}`,
-    // An approximate place has a broken bar.
-    `[${MARK.place}="approximate"]::before { background: repeating-linear-gradient(to bottom, ${bar} 0 0.5rem, transparent 0.5rem 0.8125rem) !important; }`,
+    // Clear of the number or bullet of a list item and of the bar of a
+    // quotation, and close to a table's cell.
+    `li${place}::before { inset-inline-start: -3rem !important; }`,
+    `blockquote ${place}:not(li)::before { inset-inline-start: -2.375rem !important; }`,
+    `:is(td, th)${place}::before { inset-inline-start: -0.625rem !important; }`,
+    // In a narrow window the ribbon stands close to the text, where it is seen.
+    `@media (max-width: 40rem) { ${place}:not(li, td, th)::before { inline-size: 0.5rem !important; block-size: 0.875rem !important; inset-inline-start: -0.875rem !important; } }`,
+    // An approximate place has a broken ribbon.
+    `[${MARK.place}="approximate"]::before { background: repeating-linear-gradient(to bottom, ${bar} 0 0.25rem, transparent 0.25rem 0.375rem) !important; }`,
 
     // Shown briefly after Return so the eye finds the place.
     `[${MARK.flash}] { outline: 0.1875rem solid ${bar} !important; outline-offset: 0.5rem !important; animation: readela-flash 1.4s ease-out 1 !important; }`,
@@ -245,6 +275,44 @@ function markRules() {
   ];
 }
 
+// Text width, on the roots of response text. Never wider than the room there
+// is, and never narrower than the site's column where wider is asked for. The
+// text stays in the middle of the column, whichever way it reads.
+const WIDTHS = Object.freeze({
+  narrow: "min(100%, 36rem)",
+  wide: `max(100%, min(var(${ROOM_PROPERTY}, 0px), 60rem))`,
+  full: `max(100%, var(${ROOM_PROPERTY}, 0px))`,
+});
+
+function widthRules() {
+  return WIDTH_CHOICES.filter((width) => width !== "page").map((width) => {
+    const column = width === "narrow" ? `[${MARK.column}]` : `[${MARK.column}=""]`;
+    const size = WIDTHS[width];
+    return `html[${MARK.width}="${width}"] ${column} { box-sizing: border-box !important; inline-size: ${size} !important; min-inline-size: 0 !important; max-inline-size: none !important; flex-shrink: 0 !important; margin-inline: calc((100% - ${size}) / 2) !important; }`;
+  });
+}
+
+/**
+ * The packaged fonts, each for the characters of its own script only. A file
+ * is fetched from the extension itself, and only when such text is shown in
+ * Readela Sans.
+ *
+ * @param {(file: string) => string} fontUrl
+ */
+export function fontFaces(fontUrl) {
+  return BUNDLED_FONTS.flatMap((font) => [
+    `@font-face {`,
+    `  font-family: "${font.family}";`,
+    `  src: url("${fontUrl(font.file)}") format("woff2");`,
+    `  font-weight: ${font.weight};`,
+    `  font-style: ${font.style};`,
+    `  font-display: swap;`,
+    `  unicode-range: ${font.unicodeRange};`,
+    ...(font.features ? [`  font-feature-settings: ${font.features};`] : []),
+    `}`,
+  ]);
+}
+
 /**
  * @param {object} [options]
  * @param {(file: string) => string} [options.fontUrl] gives the address of a
@@ -252,23 +320,7 @@ function markRules() {
  *   browsers, see the build.
  */
 export function buildCss({ fontUrl = (file) => file } = {}) {
-  const rules = [];
-  // The packaged fonts, each for the characters of its own script only. A
-  // file is fetched from the extension itself, and only when such text is
-  // shown in Readela Sans.
-  for (const font of BUNDLED_FONTS) {
-    rules.push(
-      `@font-face {`,
-      `  font-family: "${font.family}";`,
-      `  src: url("${fontUrl(font.file)}") format("woff2");`,
-      `  font-weight: ${font.weight};`,
-      `  font-style: ${font.style};`,
-      `  font-display: swap;`,
-      `  unicode-range: ${font.unicodeRange};`,
-      ...(font.features ? [`  font-feature-settings: ${font.features};`] : []),
-      `}`,
-    );
-  }
+  const rules = fontFaces(fontUrl);
 
   rules.push(
     // Base direction per marked block. `isolate` is the browser default for
@@ -333,6 +385,6 @@ export function buildCss({ fontUrl = (file) => file } = {}) {
     );
   }
 
-  rules.push(...themeRules(), ...markRules(), ...rowRules());
+  rules.push(...widthRules(), ...themeRules(), ...markRules(), ...rowRules());
   return `${rules.join("\n")}\n`;
 }

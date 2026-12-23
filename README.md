@@ -12,8 +12,8 @@ laid out left-to-right, list markers land on the wrong side and punctuation
 jumps to the wrong end. Readela decides the direction of each paragraph from
 its whole text and presents it accordingly, without changing the text. Around
 that it offers warm reading colours, a packaged reading font for Latin,
-Persian and Arabic text, text size and line spacing, and a bookmark for
-where you stopped.
+Persian and Arabic text, text size, line spacing and text width, and a saved
+place for where you stopped.
 
 Readela is distributed through the Chrome Web Store and Firefox Add-ons
 (AMO). The dated evidence under `docs/evidence/` records which version was
@@ -23,8 +23,15 @@ built and loaded for development, as described below.
 
 ## What it does
 
+This describes the code in this repository. The looks, the text width, the
+layout of the popup and its messages are new since version 0.4.0 and are not in
+a published version yet.
+
 - **On/off switch.** Off shows the page exactly as the site presents it and
-  keeps your settings and bookmarks.
+  keeps your settings and saved places.
+- **Looks:** Original, Comfort, Paper or Night, in one tap. A look sets
+  colours, font, text size and line spacing together and never touches the text
+  direction. Everything it sets can be changed on its own under **Adjust**.
 - **Every setting has an Original choice** that leaves that part of the page
   as the site shows it.
 - **Appearance:** Original, Paper or Night. Warm light or warm dark reading
@@ -37,6 +44,9 @@ built and loaded for development, as described below.
   their own italic and bold; other scripts use your device's sans-serif
   fonts.
 - **Text size** (up to 140%) and **line spacing** (1.5, 1.75 or 2.0).
+- **Text width:** Original, Narrow, Wide or Full, for the text of responses.
+  Wide and Full use the free space on both sides of the site's column and
+  never reach under a sidebar or past the window.
 - **Text direction:** Original, Auto, RTL or LTR. Auto is the default:
   paragraphs, headings, lists, quotations and tables read right-to-left when
   at least 40% of their words are in a right-to-left script, whatever the
@@ -44,18 +54,22 @@ built and loaded for development, as described below.
   a right-to-left sentence full of terms in Latin letters: when its own words
   stand first, or last and in between. Lists and tables are decided as a
   unit, so markers, indentation and column order agree with the text.
-- **Bookmark:** Save place, Return and Remove, one bookmark per conversation,
-  kept on this device. Save place takes the first paragraph of a response that
-  begins in view, below the site's header, or the paragraph you selected text
-  in. Return goes back to it, also when the site has not loaded that part of
-  the conversation yet, and never to a look-alike paragraph somewhere else:
-  if the place cannot be found for certain, nothing moves, the popup says so,
-  and the bookmark stays. The popup shows how many conversations have a
-  bookmark, and each of them gets a small bookmark in the site's own list.
-  Up to 1000 conversations can have one; none is ever removed to make room.
-- **Shortcuts, if you want them.** Save place, Return and Remove are also
+- **My place** (called a bookmark up to version 0.4.0): one place per
+  conversation, kept on this device. **Save my place** takes the first
+  paragraph of a response that begins in view, below the site's header, or the
+  paragraph you selected text in. **Return to my place** goes back to it, also
+  when the site has not loaded that part of the conversation yet, and never to
+  a look-alike paragraph somewhere else: if the place cannot be found for
+  certain, nothing moves, the popup says so, and the place stays saved. Help
+  shows how many conversations have a place, and each of them gets a small
+  ribbon in the site's own list. Up to 1000 conversations can have one; none is
+  ever removed to make room.
+- **Says what it is doing.** The popup says whether Readela is working on the
+  page. Where it is not, it says why and what helps, such as reloading a
+  conversation that was open before you installed it.
+- **Shortcuts, if you want them.** Saving, returning and removing are also
   commands of the browser's. None has a key until you give it one in your
-  browser's shortcut settings, which the popup opens. Readela ships no
+  browser's shortcut settings, which Help in the popup opens. Readela ships no
   default key.
 - **Light enough to leave on.** Off, Readela does nothing in the page. On, a
   settled page runs nothing either (in Firefox before version 147, one
@@ -68,6 +82,10 @@ keep their own font. The message composer and other editable fields are never
 touched. The underlying text, selection and copying are unchanged.
 
 ## What has been checked
+
+What is new since version 0.4.0 passed the automated checks in Chrome 159 and
+Firefox 162 on Linux, on synthetic pages only; it has not been used on the
+signed-in sites yet. The dated evidence says exactly what ran.
 
 Automated checks of version 0.3.0, in Chrome 154.0.8037.98 and Firefox 157.0
 on Windows 11:
@@ -101,6 +119,10 @@ The minimum browser versions declared in the manifests (Chrome 121, Firefox
 dated evidence, newest first; a later file supersedes an earlier one where
 they differ:
 
+- [docs/evidence/2026-12-23-readela-looks-and-text-width.md](docs/evidence/2026-12-23-readela-looks-and-text-width.md)
+  (the looks, text width, the new popup and the page after install)
+- [docs/evidence/2026-12-23-readela-page-parts.md](docs/evidence/2026-12-23-readela-page-parts.md)
+  (the page component divided into parts, with no change of behaviour)
 - [docs/evidence/2026-10-31-readela-firefox-for-android.md](docs/evidence/2026-10-31-readela-firefox-for-android.md)
   (Firefox for Android: the change, the checks on the owner's computer and
   the check on a phone)
@@ -178,8 +200,9 @@ Firefox on the phone opens with Readela installed until it is closed.
 ### Use
 
 Open a conversation on `chatgpt.com` or `claude.ai` and use the Readela
-toolbar button to switch it on or off, to change appearance, font, size,
-spacing and direction, and to bookmark a place or return to it.
+toolbar button to pick a look, to change any setting under Adjust, to save your
+place or return to it, and to switch Readela off. A page for picking a look
+opens once after install. Reload a conversation that was already open.
 
 ### Manual check on a real conversation
 
@@ -194,21 +217,24 @@ On each site:
 4. Choose Paper, then Night: only the text of responses changes colour; your
    own messages, code blocks, the composer and the site's controls stay as the
    site shows them, and no corner of another colour shows around a code block.
-5. Bookmark a place, scroll far away, choose Return; reload and do it again;
+5. Choose Wide, then Full, then Narrow under Text width, with a table and a
+   code block in the reply and with the sidebar open and closed: the text stays
+   centred, nothing is cut off and the composer does not move.
+6. Save your place, scroll far away, choose Return to my place; reload and do it again;
    close and reopen the browser and do it again. Try it in a long
    conversation, from above and from below the place, and on a sentence that
-   occurs more than once. Look for the bookmark beside the conversation in
-   the site's list, on both sites. Give Save place, Return and Remove a key each
+   occurs more than once. Look for the ribbon beside the conversation in
+   the site's list, on both sites. Give the three commands a key each
    in the browser's shortcut settings and use them without the popup.
-6. Switch Readela off: the page returns to the site's own presentation.
-7. Open another conversation: the new one is handled without a reload.
+7. Switch Readela off: the page returns to the site's own presentation.
+8. Open another conversation: the new one is handled without a reload.
 
 ## Privacy and permissions
 
 Readela processes conversation text locally in your browser. The extension
 has no backend, does not transmit conversation content, uses no analytics or
 tracking, loads no remote code or fonts, and stores only your preferences and
-your bookmarks, on your device. A bookmark holds one-way fingerprints and a
+your saved places, on your device. A saved place holds one-way fingerprints and a
 few small numbers, never your text, a title or the address of the
 conversation. That is matching information kept on your device, not
 encryption.
@@ -219,14 +245,15 @@ installed or not; Readela takes no part in that and does not change it.
 
 | Permission | Reason |
 | --- | --- |
-| Access to `chatgpt.com` and `claude.ai` | Read the conversation text to decide direction, find the bookmark and mark blocks for presentation. |
-| `storage` | Remember preferences and bookmarks locally. |
+| Access to `chatgpt.com` and `claude.ai` | Read the conversation text to decide direction, find your place and mark blocks for presentation. |
+| `storage` | Remember preferences and saved places locally. |
 
-Readela also declares three commands to the browser (save the bookmark,
+Readela also declares three commands to the browser (save your place,
 return to it, remove it), none of which has a keyboard shortcut unless you
 assign one, and a background component of one small file that passes a
-command to the page and writes your bookmarks to the browser's storage, one
-change at a time, so that two tabs cannot overwrite one another. Neither is
+command to the page and writes your saved places to the browser's storage, one
+change at a time, so that two tabs cannot overwrite one another. It also opens
+one page of the extension's own, once, after you install it. Neither is
 a permission.
 
 Three font files, Inter (upright and italic) and Vazirmatn, are packaged with
@@ -261,8 +288,8 @@ controls and how they are verified:
   replaced by the theme's colours for text, links and secondary text.
 - Text inside a card, a poll or another part of a response that the site lays
   out itself is not reading text to Readela: it is not given a direction, a
-  font or a size, and a bookmark cannot be put in it; Save place takes the nearest
-  paragraph of the response's own text that begins in view.
+  font or a size, and a place cannot be saved in it; Save my place takes the
+  nearest paragraph of the response's own text that begins in view.
 - A place can be saved in a response, not in your own message. It is found
   again only in the response it was saved in. If that response was
   regenerated or removed, or the paragraph and its neighbours were rewritten,
@@ -274,22 +301,22 @@ controls and how they are verified:
   conversation, or on a slow connection, that may not be enough; choose
   Return again (what the site loaded meanwhile stays loaded), or scroll
   nearer first.
-- Bookmark without a selection takes the first paragraph that begins in
+- Saving without a selection takes the first paragraph that begins in
   view. When one long paragraph fills the screen it takes that one. To choose
   exactly, select some text in the paragraph.
 - The commands have no key until you assign one, and Chrome and Firefox
   each keep their own. Given by key, a command shows no message when it
-  cannot do what was asked (nothing to save, no bookmark to return to); the
+  cannot do what was asked (nothing to save, no place to return to); the
   popup does.
-- There is no button for the bookmark in the page itself. Readela adds no
+- There is no button for your place in the page itself. Readela adds no
   element to a site's page; the popup and the commands are the two ways.
-- The bookmark in the site's list appears on rows the adapter recognises.
+- The ribbon in the site's list appears on rows the adapter recognises.
   Other lists of conversations (search results, project pages) are not
   marked. On Claude, most rows do not say which conversation they open, so a
   row is recognised once its conversation has been shown with the sidebar in
-  view; a bookmark made by an earlier build shows there after you open that
+  view; a place saved by an earlier build shows there after you open that
   conversation again.
-- The bookmark is shown visually; a screen reader is told about it in the
+- Your place is shown visually; a screen reader is told about it in the
   popup, not in the page.
 - On Claude, only message content is handled. Right-to-left text there keeps
   the side padding the site gives every text block.
@@ -299,12 +326,18 @@ controls and how they are verified:
 - A web address that is not a link is not isolated from surrounding
   right-to-left text.
 - Text size scales whole blocks, including code inside them.
+- Text width applies to the text of responses in the conversation's own column.
+  On a window with no free space beside that column, Wide and Full look the
+  same as Original.
+- A conversation that was open before you installed Readela has to be reloaded
+  once in Chrome. The popup cannot see which site a tab is on, so on any other
+  page it says only that there is nothing to read.
 - A response that arrives whole is marked as it arrives. A block that is
   streamed in is marked within about a tenth of a second; it can show the
   site's own direction for that moment.
 - The popup is in English.
-- Firefox for Android has no keyboard commands: there Save place, Return and
-  Remove are in the popup only, and the popup says nothing about shortcuts.
+- Firefox for Android has no keyboard commands: there saving, returning and
+  removing are in the popup only, and the popup says nothing about shortcuts.
   Chrome for Android does not run extensions, so Readela cannot run there.
 
 ## Development
@@ -352,7 +385,7 @@ npm run package   # dist/chrome, dist/firefox and dist/packages/*.zip
   the operating system.
 - `dist/firefox/` is the content of the Firefox package and `dist/chrome/`
   the content of the Chrome package; they differ in `manifest.json` and in
-  how `content.css` names the packaged fonts. Each has 18 files.
+  how `content.css` names the packaged fonts. Each has 21 files.
 - The archives are written by `scripts/lib/zip.mjs` with sorted entries and a
   fixed timestamp, so the same files give the same archive bytes. If an
   archive differs, compare the extracted files: they are what the browser
@@ -370,7 +403,8 @@ npm run package   # dist/chrome, dist/firefox and dist/packages/*.zip
   [docs/store-listing.md](docs/store-listing.md).
 
 Layout: `src/core` (portable rules), `src/page` (page integration and one
-adapter per site), `src/browser` (extension APIs), `src/ui` (popup). See
+adapter per site), `src/browser` (extension APIs), `src/ui` (popup and first
+page). See
 [docs/architecture.md](docs/architecture.md) and
 [docs/product-brief.md](docs/product-brief.md).
 

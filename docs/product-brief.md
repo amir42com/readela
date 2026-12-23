@@ -5,8 +5,8 @@ with the owner's accepted decisions (DEC-100, DEC-102, DEC-103, DEC-104).
 Revised on 2026-10-10 for version 0.3.0 under DEC-116 and DEC-136 and the
 owner's instruction of that day, again the same day under DEC-140 after the
 owner's first review of the 0.3.0 build, again under DEC-141 and DEC-142
-after the second, and on 2026-10-11 by the owner's instruction after the
-third. Approval of this brief and the
+after the second, on 2026-10-11 by the owner's instruction after the third, and
+on 2026-12-23 for the next version, after the owner chose its design. Approval of this brief and the
 project's managerial status are tracked in the managerial system, not in this
 file.
 
@@ -39,37 +39,41 @@ particular a reader of languages written right-to-left. Two sites are
 supported: **ChatGPT** (`chatgpt.com`) and **Claude** (`claude.ai`). Chrome and
 Firefox builds come from one shared codebase.
 
-## Scope (version 0.3.0)
+## Scope
 
 1. **On/off.** One clear switch. Off returns the page exactly to the
    presentation the site gives it, and keeps the reader's settings and saved
-   places.
+   places. **Looks:** Original, Comfort, Paper or Night in one tap.
 2. **Independent reading aspects.** While Readela is on, each aspect below is
    set on its own. Every aspect has an unchanged state, shown as **Original**,
    in which Readela leaves that part of the page as the site presents it; there
    are no separate per-aspect switches.
 3. **Appearance:** Original, Paper or Night.
 4. **Font:** Original or Readela Sans.
-5. **Text size and line spacing:** Original or one of three bounded choices
-   each.
+5. **Text size, line spacing and text width:** Original or one of three bounded
+   choices each.
 6. **Text direction:** Original, Auto, RTL or LTR.
-7. **Bookmark.** Save place (Update once one exists), Return and Remove, one
-   bookmark per conversation; how many conversations have one; a bookmark
-   beside those conversations in the site's own list; and a command for each
+7. **My place** (called a bookmark up to version 0.4.0). Save my place (Move
+   here once one exists), Return to my place and Remove, one place per
+   conversation; how many conversations have one; a small ribbon beside those conversations in the site's own list; and a command for each
    of the three actions, which has a keyboard shortcut only if the reader
    gives it one in the browser.
-8. **Local persistence.** Choices and bookmarks are remembered on the
+8. **Local persistence.** Choices and places are remembered on the
    device; choices are shared by both supported sites.
 9. **Low, bounded cost.** Readela is meant to stay switched on. Off, and
    with nothing to keep current, it does no work in a page; otherwise what it
    does follows what changed, not a clock.
 
-The popup presents the reading settings as rows, a name with its choices
-beside it, in the order Appearance, Direction, Font, Text size, Line spacing,
-and the bookmark after them. It wears the appearance that is chosen: Paper,
-Night, or for Original the browser's own light or dark scheme. What each
-choice means is in Help, which is closed until it is opened; settings apply
-as they are chosen and there is nothing to save.
+The popup puts the four looks first, with a sample in English and Persian that
+shows the one chosen. The single settings are rows under Adjust, which is
+closed until it is opened, in the order Appearance, Direction, Font, Text size,
+Line spacing, Text width, with Original always the first choice. The saved
+place comes after them, with only the actions that can be used now. One line
+under the name says whether Readela is working on the page; where it is not, a
+plain message says why and what helps. The popup wears the appearance that is
+chosen: Paper, Night, or for Original the browser's own light or dark scheme.
+What each choice means is in Help; settings apply as they are chosen and there
+is nothing to save.
 
 ### Defaults
 
@@ -133,9 +137,10 @@ direction and alignment of blocks whose text calls for it.
   nothing else.
 - **Text size** scales reading blocks to 110%, 125% or 140%. **Line spacing**
   is 1.5, 1.75 or 2.0.
-- **Bookmark.** One per conversation, in the text of a response. The code and
-  the technical documents call it the saved place.
-  - *Saving.* Save place saves the readable paragraph that holds a selection
+- **My place.** One per conversation, in the text of a response. The code and
+  the technical documents call it the saved place; below it is also called the
+  bookmark, its name up to version 0.4.0.
+  - *Saving.* Save my place saves the readable paragraph that holds a selection
     in view. Without a selection it saves the first readable paragraph of a
     response that begins clearly in the reading area, below whatever the site
     keeps over the top of the conversation, so the reader sees the whole of
@@ -143,9 +148,8 @@ direction and alignment of blocks whose text calls for it.
     passed over, unless it fills the screen and nothing begins in view.
     Nothing is guessed about where the reader is looking. Elements kept only
     for screen readers, controls and the reader's own messages are never
-    saved. Under the buttons the popup says what holds for this conversation
-    ("Save your place in this conversation." or "A bookmark is saved in this
-    conversation."), and in its place what an action did or could not do; a
+    saved. The buttons themselves say what holds for this conversation; under
+    them the popup says what an action did or could not do, and a
     result that did not do what was asked is shown as a warning. The rest is
     in Help and in the button's tooltip. A paragraph that cannot be told from
     an identical one is not saved, and the popup says so.
@@ -159,13 +163,12 @@ direction and alignment of blocks whose text calls for it.
     page (see the open point at the end).
     Readela ships no default key and listens for none in the page: a key it
     chose could already be the reader's, a site's or an assistive tool's.
-  - *The total.* At the end of the line under the bookmark's buttons the
-    popup shows the number of conversations that have one, on both sites
-    together, for example "7 total". It follows what the browser has stored.
-    The keys the browser holds for the commands are listed apart from it,
-    under the name Shortcuts. The first button reads Save place
-    where this conversation has no bookmark, with Return and Remove
-    unavailable, and Update where it has one, with both available.
+  - *The total.* Help shows the number of conversations that have a place, on
+    both sites together, for example "7 conversations". It follows what the
+    browser has stored. The keys the browser holds for the commands are listed
+    beside it, under the name Shortcuts. The popup shows one button, Save my
+    place, where this conversation has no place, and Return to my place, Move
+    here and Remove where it has one.
   - *In the site's list.* A conversation that has a bookmark gets a small
     filled bookmark, about 8 by 14 pixels, at the start of its row in the
     site's own list of conversations, the same on both sites. It is drawn
@@ -174,7 +177,8 @@ direction and alignment of blocks whose text calls for it.
     a further conversation is refused and the popup says so; a conversation
     that has one can still update or remove it. None is ever removed to make
     room.
-  - *Showing.* The saved paragraph gets a bar on its leading edge and a tinted
+  - *Showing.* The saved paragraph gets a small ribbon before it, the same
+    shape its conversation has in the site's list, and a softly tinted
     background.
   - *Returning.* Return scrolls the place into view and emphasises it briefly;
     with reduced motion the jump is immediate and nothing is animated. The
@@ -194,8 +198,8 @@ direction and alignment of blocks whose text calls for it.
     as the reader scrolls, clicks or types, when the conversation changes or
     Readela is turned off, and puts the conversation back where it was if it
     finds nothing.
-  - *Truthful reports.* "Bookmarked" is said after the browser has stored it;
-    "Returned to your bookmark" after the place is seen in view; a place
+  - *Truthful reports.* "Place saved" is said after the browser has stored it;
+    "You are back at your place" after the place is seen in view; a place
     that is not found is reported as not found and still saved. A failed
     lookup never removes a bookmark: it is kept until the reader replaces or
     removes it. A wrong place is never shown in order to show something.
@@ -204,13 +208,29 @@ direction and alignment of blocks whose text calls for it.
     conversations never share a place.
   - A place survives re-rendering, reloads, leaving the conversation and
     restarting the browser. Readela never scrolls by itself.
-- **Reset** returns every reading aspect to its default, keeps the on/off
-  state and keeps the bookmarks. It is a quiet button and asks for no
-  confirmation.
+- **Looks.** Original, Comfort, Paper and Night each set appearance, font, text
+  size, line spacing and text width in one tap. Comfort is Readela Sans at 110%
+  with a line spacing of 1.75 in the site's own colours; Paper and Night are the
+  same in their colours; Original gives all five back to the site, which is why
+  there is no separate Reset. A look never changes the direction, the on/off
+  state or the saved places. Settings that match no look are shown as "Your
+  mix", and a look that replaces a mix can be undone while the popup is open.
+- **Text width.** Original, Narrow, Wide or Full, for the text of responses
+  only. Wide and Full use the free space on both sides of the site's column, as
+  far as nothing is cut off, and never make the text narrower than the site
+  does. The reader's own messages, the composer and the site's controls stay
+  where they are.
+- **Says what it is doing.** Working on this page, looking for replies, nothing
+  to read here yet, only partly working, or not working: each is said only when
+  it is what the page answered. A conversation opened before the install is
+  helped by one button that reloads the tab. The popup cannot see a tab's
+  address and does not claim to know which site it is on.
+- **After install.** One page of the extension's own opens once, to pick a look
+  and open a supported site. It never opens after an update.
 - **Popup.** A selected choice is shown by its own outline, fill and heavier
-  text, without an underline; the keyboard focus is a separate ring. The
-  footer reads "By Amir42" with a link to amir42.com that opens in a new tab,
-  and the version.
+  text; the keyboard focus is a separate ring. Help names the publisher with a
+  link to amir42.com that opens in a new tab, the version, and a link to report
+  a problem.
 - **One preference set.** The same choices apply on both sites; there are no
   per-site preferences.
 
@@ -282,13 +302,13 @@ builds, on both supported sites:
    links and code present correctly.
 3. English-only text, code and mathematics are unchanged in direction and font.
 4. Streamed additions and conversation navigation are followed.
-5. Repeated on/off, reset and reload behave as described; off leaves no trace
+5. Repeated on/off, changes of look and reload behave as described; off leaves no trace
    and keeps changes the page itself made in the meantime.
 6. Text content and selection are unchanged; the composer is untouched.
 7. The popup is operable by keyboard with a visible focus indicator and meets
    text contrast in light and dark themes. At the browser's ordinary zoom it
-   is shown whole, footer included, without scrolling, also with every choice
-   made and a message shown; where there is less room, or the text is much
+   is shown whole in each of its views, without scrolling, also with Adjust
+   open and a message shown; where there is less room, or the text is much
    enlarged, it scrolls and nothing is cut off.
 8. The extension makes no network request and stores only the preferences and
    the bookmarks.
@@ -316,6 +336,13 @@ builds, on both supported sites:
     settled page runs nothing either where the browser reports changes of
     address, and one small comparison a second elsewhere, none while out of
     view; memory does not grow over a long run.
+
+14. A look sets exactly its five settings and nothing else; text set wide or
+    full stays centred on the site's column, is never cut off, also beside a
+    table wider than the text, and follows a change of the window or the
+    sidebar; Original leaves no trace of either.
+15. The popup says that Readela is working on a page only when the page has
+    answered so, and says what helps when it is not.
 
 ## Accepted owner decisions reflected here
 
@@ -353,6 +380,10 @@ builds, on both supported sites:
   does not move the figures of a card; the first action is Save place, then
   Update; Return and Remove have commands of their own; and memory that
   stays bounded over a long run is a release gate.
+- The owner's choices of 2026-12-23 for the version after 0.4.0: everything
+  that needs no new permission ships together and anything that needs one is a
+  separate later version; and the design with four looks, a bilingual sample,
+  the settings under Adjust and the new text width.
 
 Open after the fourth correction, for the owner: a control for the bookmark
 inside the page. DEC-143 asked for one small control in the site's own

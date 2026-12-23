@@ -29,8 +29,11 @@ const DRAWN = "svg, canvas, img";
 const DRAWING_SIDE = 48;
 const DRAWINGS_MEASURED = 12;
 
-/** @param {import("./page.js").Page} page */
-export function createSurface(page) {
+/**
+ * @param {import("./page.js").Page} page
+ * @param {ReturnType<typeof import("./column.js").createColumn>} column
+ */
+export function createSurface(page, column) {
   const { document, site, view, root, candidates, kept, anyMark, state } = page;
   const { theming, scopeElement, setMark, removeProperties, clearIsland, clearMarks } = page;
 
@@ -335,6 +338,7 @@ export function createSurface(page) {
   }
 
   function unmarkSurface(sheet) {
+    column.setColumn(sheet, false);
     const marked = `[${MARK.sheet}], [${MARK.island}], [${MARK.unit}="${FOUND}"]`;
     for (const element of [sheet, ...sheet.querySelectorAll(marked)]) {
       clearIsland(element);
@@ -360,9 +364,14 @@ export function createSurface(page) {
     for (const element of tree.querySelectorAll(site.prose)) roots.add(outermost(element));
     const marked = [...tree.querySelectorAll(`[${MARK.sheet}=""]`)];
     for (const sheet of marked) if (!roots.has(sheet)) unmarkSurface(sheet);
+    for (const element of tree.querySelectorAll(`[${MARK.column}]`)) if (!roots.has(element)) column.setColumn(element, false);
     for (const sheet of roots) {
-      if (ownsProse(sheet, scope)) released.push(...markSurface(sheet, scope));
-      else unmarkSurface(sheet);
+      if (ownsProse(sheet, scope)) {
+        column.setColumn(sheet, true);
+        released.push(...markSurface(sheet, scope));
+      } else {
+        unmarkSurface(sheet);
+      }
     }
     return released;
   }

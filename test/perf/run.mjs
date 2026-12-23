@@ -125,6 +125,7 @@ const STATES = {
   "paper+sans": { theme: "paper", font: "sans" },
   "night+sans": { theme: "night", font: "sans" },
   stress: { theme: "night", font: "sans", size: "140", spacing: "2.0" },
+  wide: { width: "wide" },
 };
 
 async function launch(withExtension, { standIn = false } = {}) {
@@ -809,7 +810,7 @@ async function work() {
   const repeat = Number(option("--repeat", 3));
   const cases = [];
   for (const site of sites) {
-    for (const state of ["baseline", "off", "default", "night+sans"]) cases.push({ site, state, name: state });
+    for (const state of ["baseline", "off", "default", "night+sans", "wide"]) cases.push({ site, state, name: state });
     cases.push({ site, state: "night+sans", name: "night+sans+1000", marks: 999, bookmarked: true });
   }
   const WORKLOADS = {
@@ -936,7 +937,7 @@ async function scale() {
         const popup = await context.browser.newPage();
         const opened = await timed(async () => {
           await popup.goto(`chrome-extension://${context.id}/popup/popup.html?tab=${tab}`);
-          await popup.waitForFunction(() => /total$/.test(document.querySelector("#place-total, #place-state")?.textContent ?? ""), { polling: 20 });
+          await popup.waitForFunction(() => /total$|conversations?$/.test(document.querySelector("#place-total, #place-state")?.textContent ?? ""), { polling: 20 });
         });
         const total = await popup.evaluate(() => document.querySelector("#place-total, #place-state").textContent);
         await popup.close();

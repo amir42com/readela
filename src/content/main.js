@@ -53,5 +53,10 @@ if (site !== null) {
     clear: reader.clearPlace,
     quick: reader.quickSave,
   };
-  answerMarkRequests(async (request) => ({ status: (await actions[request]()).status, site: site.name }));
+  answerMarkRequests(async (request) => ({
+    status: (await actions[request]()).status,
+    site: site.name,
+    // What the popup says about the page, with its first question.
+    ...(request === "status" ? { page: reader.pageState() } : {}),
+  }));
 }

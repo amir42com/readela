@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { BUNDLED_FONTS, FONT_CHOICES, PAGE_MARK, SIZE_CHOICES, SPACING_CHOICES, THEMES } from "../../src/core/index.js";
+import { BUNDLED_FONTS, FONT_CHOICES, PAGE_MARK, SIZE_CHOICES, SPACING_CHOICES, THEMES, WIDTH_CHOICES } from "../../src/core/index.js";
 import { buildCss } from "../../src/page/style.js";
 
 test("the stylesheet has a rule for every non-default choice", () => {
@@ -14,6 +14,9 @@ test("the stylesheet has a rule for every non-default choice", () => {
   }
   for (const spacing of SPACING_CHOICES.filter((choice) => choice !== "page")) {
     assert.ok(css.includes(`[data-readela-spacing="${spacing}"]`), spacing);
+  }
+  for (const width of WIDTH_CHOICES.filter((choice) => choice !== "page")) {
+    assert.ok(css.includes(`[data-readela-width="${width}"]`), width);
   }
   for (const [name, theme] of Object.entries(THEMES)) {
     assert.ok(css.includes(`html[data-readela-theme="${name}"]`), name);
@@ -95,6 +98,29 @@ test("a saved conversation's row gets a small bookmark that takes no part in the
   assert.ok(css.includes("@media (forced-colors: active) { [data-readela-saved]::after { forced-color-adjust: none !important; background: Highlight !important; } }"));
 });
 
+test("text width sets the roots of response text and nothing in them, within the room there is", () => {
+  const lines = buildCss().split("\n").filter((line) => line.includes("data-readela-width"));
+  const sized = Object.fromEntries(lines.map((line) => [line.match(/width="(\w+)"/)[1], line]));
+  assert.deepEqual(Object.keys(sized), ["narrow", "wide", "full"]);
+  // A root that is not the conversation's column can be narrowed, never widened.
+  assert.ok(sized.narrow.startsWith('html[data-readela-width="narrow"] [data-readela-column] {'));
+  assert.ok(sized.wide.startsWith('html[data-readela-width="wide"] [data-readela-column=""] {'));
+  assert.ok(sized.full.startsWith('html[data-readela-width="full"] [data-readela-column=""] {'));
+  // Without a measured room the site's column is the width.
+  assert.ok(sized.narrow.includes(" inline-size: min(100%, 36rem) "));
+  assert.ok(sized.wide.includes(" inline-size: max(100%, min(var(--readela-room, 0px), 60rem)) "));
+  assert.ok(sized.full.includes(" inline-size: max(100%, var(--readela-room, 0px)) "));
+});
+
+test("the saved place on the page is the ribbon its conversation has in the site's list", () => {
+  const css = buildCss();
+  const shapes = [...css.matchAll(/clip-path: ([^!]+) !important/g)].map((match) => match[1]);
+  assert.equal(shapes.length, 2);
+  assert.equal(shapes[0], shapes[1]);
+  // An approximate place is told by the shape as well: its ribbon is broken.
+  assert.match(css, /\[data-readela-mark="approximate"\]::before \{ background: repeating-linear-gradient/);
+});
+
 test("every rule is keyed on a Readela mark, so the sheet is inert on an unmarked page", () => {
   const css = buildCss();
   const bodies = css.replace(/@font-face \{[^}]*\}/g, "").replace(/@keyframes [^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
@@ -154,7 +180,7 @@ test("what a part of the text means keeps a token of its own, and a unit that st
   assert.ok(css.includes(":is(code, kbd, samp, [data-readela-token]):not([data-readela-island], [data-readela-island] *, pre, pre *, svg *) { outline: 1px solid CanvasText !important; outline-offset: -1px !important; } }"));
   // A table wider than the text carries the surface with it, to its sides
   // only, and only its outermost wrapper paints. Nothing is clipped.
-  assert.ok(css.includes('[data-readela-sheet=""] > [data-readela-sheet="inner"] { box-shadow: 0.625rem 0 0 var(--readela-surface), -0.625rem 0 0 var(--readela-surface) !important; border-radius: 0.25rem !important; }'));
+  assert.ok(css.includes('[data-readela-sheet=""] > [data-readela-sheet="inner"] { box-shadow: 1.75rem 0 0 var(--readela-surface), -1.75rem 0 0 var(--readela-surface) !important; border-radius: 0.25rem !important; }'));
   assert.ok(css.includes('[data-readela-sheet="inner"] [data-readela-sheet="inner"] { background-color: transparent !important; }'));
   // Every rule for reading text leaves a kept unit and everything in it alone.
   const prose = css.split("\n").filter((line) => line.includes("[data-readela-sheet] > [data-readela-top]"));

@@ -6,7 +6,7 @@
 // attributes, plus a few `--readela-*` custom properties: on a list or
 // quotation that needs mirroring, on a rounded unit that keeps the site's
 // presentation under a reading theme, and on the root element while a reading
-// theme or Readela Sans is on. Text nodes, element structure, page-owned
+// theme or Readela Sans is on or the text is set wider. Text nodes, element structure, page-owned
 // attributes and page-owned styles are never written, so removing the
 // footprint restores the page's own presentation exactly.
 //
@@ -14,6 +14,7 @@
 // parts it puts together:
 //   page.js      the document, the shared state, writing and removing marks
 //   surface.js   what in a response is Readela's and what stays the site's
+//   column.js    how wide the text is set, and the room there is for it
 //   blocks.js    direction, alignment and mirroring of the reading text
 //   places.js    the saved place: finding, showing and choosing it
 //   search.js    Return: the search for a place and the way to it
@@ -29,6 +30,7 @@ import {
   samePlace,
 } from "../core/index.js";
 import { createBlocks } from "./blocks.js";
+import { createColumn } from "./column.js";
 import { ELEMENT, createPage } from "./page.js";
 import { createPlaces } from "./places.js";
 import { createRows } from "./rows.js";
@@ -53,6 +55,9 @@ const FLUSH_DELAY_MS = 60;
 const ROUTE_CHECK_MS = 1000;
 const ROUTE_SETTLE_BEATS = 4;
 
+// A page that changed this short a time ago may still be loading its replies.
+const STILL_CHANGING_MS = 1500;
+
 /**
  * @param {object} options
  * @param {Document} options.document
@@ -72,8 +77,10 @@ export function createReader({
   const page = createPage({ document, site });
   const { view, root, candidates, anyMark, whole, state } = page;
   const { reading, theming, scopeElement, setMark, removeProperties, clearIsland, clearMarks, conversation } = page;
-  const surface = createSurface(page);
-  const { partKind, markIsland, examineIslands, measureSite, measureFont, watchSite } = surface;
+  const column = createColumn(page);
+  const { measureColumn, examineColumn } = column;
+  const surface = createSurface(page, column);
+  const { ownsProse, partKind, markIsland, examineIslands, measureSite, measureFont, watchSite } = surface;
   const blocks = createBlocks(page, surface);
   const { processTree, examineBlocks, outermostCandidate, forgetMirrors } = blocks;
   const places = createPlaces(page, surface);
@@ -96,8 +103,10 @@ export function createReader({
   let routeSeen = null;
 
   // Everything that waits to be measured, blocks first: their marks decide
-  // what a unit beside them looks like.
-  function examine() {
+  // what a unit beside them looks like. The width comes before both, since
+  // it decides how everything in a response is laid out.
+  function examine(scope) {
+    examineColumn(scope);
     examineBlocks();
     examineIslands();
   }
@@ -111,12 +120,33 @@ export function createReader({
     const flashing = place?.element.hasAttribute(MARK.flash) ?? false;
     for (const element of document.querySelectorAll(anyMark)) clearMarks(element);
     removeProperties(root, Object.values(SITE_PROPERTIES));
+    column.forget();
     if (quality !== null) place.element.setAttribute(MARK.place, quality);
     if (flashing) place.element.setAttribute(MARK.flash, "");
   }
 
   // ---------------------------------------------------------------------------
   // What the reader asks for
+
+  /**
+   * What Readela finds to read on this page:
+   *   "ready"      replies, by the site's own structure
+   *   "elsewhere"  the page is not a conversation
+   *   "waiting"    no reply yet, on a page that is still changing
+   *   "part"       no reply, and only some text Readela can set
+   *   "unread"     nothing Readela can read
+   * Asked for by the popup, never on a beat.
+   *
+   * @returns {"ready" | "elsewhere" | "waiting" | "part" | "unread"}
+   */
+  function pageState() {
+    if (conversation() === null) return "elsewhere";
+    const scope = scopeElement();
+    for (const element of scope.querySelectorAll(site.prose)) if (ownsProse(element, scope)) return "ready";
+    if (document.readyState !== "complete" || Date.now() - state.changedAt < STILL_CHANGING_MS) return "waiting";
+    const text = [...scope.querySelectorAll(`[${MARK.top}]`)];
+    return text.some((element) => element.closest(site.user) === null) ? "part" : "unread";
+  }
 
   /** Whether this conversation has a saved place. */
   function placeStatus() {
@@ -260,7 +290,8 @@ export function createReader({
         processTree(scope, scope);
         if (theming()) measureSite(scope);
         measureFont(scope);
-        examine();
+        measureColumn(scope);
+        examine(scope);
       }
     }
     const route = conversation();
@@ -362,7 +393,7 @@ export function createReader({
         if (!covered) processTree(tree, scope);
       }
       if (theming()) measureSite(scope);
-      examine();
+      examine(scope);
     }
     pending.clear();
     keepPlace();
@@ -526,6 +557,7 @@ export function createReader({
     timer = null;
     pending.clear();
     surface.forget();
+    column.forget();
     blocks.forget();
     places.forget();
     arrived = [];
@@ -567,7 +599,8 @@ export function createReader({
       processTree(scopeSeen, scopeSeen);
       if (theming()) measureSite(scopeSeen);
       measureFont(scopeSeen);
-      examine();
+      measureColumn(scopeSeen);
+      examine(scopeSeen);
     }
     watch();
     markRows();
@@ -575,5 +608,5 @@ export function createReader({
     keepPlace();
   }
 
-  return { apply, stop, setMarks, placeStatus, savePlace, quickSave, returnToPlace, clearPlace };
+  return { apply, stop, setMarks, pageState, placeStatus, savePlace, quickSave, returnToPlace, clearPlace };
 }

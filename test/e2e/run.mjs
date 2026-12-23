@@ -31,7 +31,7 @@ import { inflateSync } from "node:zlib";
 import { getInstalledBrowsers } from "@puppeteer/browsers";
 import puppeteer from "puppeteer-core";
 
-import { PAGE_MARK, THEMES } from "../../src/core/index.js";
+import { DEFAULT_PREFERENCES, PAGE_MARK, THEMES } from "../../src/core/index.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const results = path.join(root, "test-results");
@@ -81,8 +81,9 @@ const PARTS = {
   reading: { opens: [], bookmarks: false },
   components: { opens: [], bookmarks: true },
   popup: { opens: [], bookmarks: false },
-  // These two start browsers of their own and are not steps of the suite.
+  // These start browsers of their own and are not steps of the suite.
   restart: { alone: true },
+  install: { alone: true },
   dark: { alone: true, browsers: ["firefox"] },
 };
 const headless = !flag("--headed");
@@ -116,9 +117,12 @@ async function firefoxExecutable() {
   return installed.find((entry) => entry.browser === "firefox")?.executablePath;
 }
 
+// A screen of an ordinary size: a popup is given no more than the screen has.
+const CHROME_ARGS = ["--window-size=1280,1000", ...(headless ? ["--screen-info={1600x1200}"] : [])];
+
 // Firefox has no runtime colour-scheme emulation through this protocol; the
 // scheme is fixed for a launch by preference (0 dark, 1 light).
-async function start(name, firefoxScheme = "light", userDataDir = undefined) {
+async function start(name, firefoxScheme = "light", userDataDir = undefined, before = async (_browser) => {}) {
   const extensionPath = path.join(root, "dist", name);
   if (!existsSync(path.join(extensionPath, "manifest.json"))) {
     throw new Error(`dist/${name} is missing; run "npm run build" first`);
@@ -127,9 +131,10 @@ async function start(name, firefoxScheme = "light", userDataDir = undefined) {
   if (name === "chrome") {
     const executablePath = chromeExecutable();
     if (!executablePath) return { unavailable: "no Chrome or Chromium executable found (set READELA_CHROME)" };
-    const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless, pipe: true, enableExtensions: true, userDataDir });
+    const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless, pipe: true, enableExtensions: true, userDataDir, args: CHROME_ARGS });
+    await before(browser);
     const id = await browser.installExtension(extensionPath);
-    return { browser, popupUrl: `chrome-extension://${id}/popup/popup.html`, input: true };
+    return { browser, popupUrl: `chrome-extension://${id}/popup/popup.html`, input: true, welcome: await firstPage(browser) };
   }
 
   const executablePath = await firefoxExecutable();
@@ -150,14 +155,34 @@ async function start(name, firefoxScheme = "light", userDataDir = undefined) {
       ...(withoutNavigation ? { "dom.navigation.webidl.enabled": false } : {}),
     },
   });
+  await before(browser);
   await browser.installExtension(extensionPath);
   // Firefox's automation protocol does not deliver pointer or key input to an
   // extension page, so there the real popup is operated through its DOM.
-  return { browser, popupUrl: `moz-extension://${FIREFOX_UUID}/popup/popup.html`, input: false };
+  return { browser, popupUrl: `moz-extension://${FIREFOX_UUID}/popup/popup.html`, input: false, welcome: await firstPage(browser) };
+}
+
+// The page Readela opens once, when it is installed. The checks wait for it,
+// so that it does not come to the front of a page they are working on, and
+// close it.
+async function firstPage(browser) {
+  for (let waited = 0; waited < 8000; waited += 100) {
+    for (const page of await browser.pages()) {
+      // Firefox's automation protocol does not report the address of a tab
+      // that has moved into the extension's process, so the page is asked.
+      const address = await page.evaluate(() => location.href).catch(() => "");
+      if (address.endsWith("/welcome/welcome.html")) return page;
+    }
+    await sleep(100);
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
 // Page helpers
+
+// The ChatGPT fixture's column in the middle of a conversation wider than it.
+const ROOMY = "main { max-width: none !important; } .thread { box-sizing: border-box; max-width: 760px; margin-inline: auto; }";
 
 async function openFixture(browser, requests, address = FIXTURE_URL) {
   const page = await browser.newPage();
@@ -178,29 +203,23 @@ async function openFixture(browser, requests, address = FIXTURE_URL) {
   return page;
 }
 
-// The popup is set in the system's own font. Windows and macOS each have one;
-// on Linux it is whatever that machine was given, some of them much wider, and
-// what is measured would be the machine. There one font stands in for it:
-// Arial's shapes, made a little narrower as the system fonts of Windows and
-// macOS are. On those two the popup is measured in the system's own font.
-const settlePopupFont = async (popup) => {
-  if (process.platform !== "linux") return;
-  const face = (weight, name) =>
-    `@font-face { font-family: "Popup stand-in"; font-weight: ${weight}; size-adjust: 95%; src: local("Liberation Sans${name}"), local("Arial${name}"); }`;
-  await popup.addStyleTag({
-    content: `${face("100 500", "")} ${face("600 900", " Bold")} body { font-family: "Popup stand-in", sans-serif; }`,
-  });
-  await popup.evaluate(() => document.fonts.ready.then(() => null));
-};
+// The popup is set in the packaged fonts, on every machine the same.
+const settlePopupFont = (popup) => popup.evaluate(() => document.fonts.ready.then(() => null));
+
+// A part of the popup that is shown when it is of use.
+const waitUntilShown = (popup, selector, timeout = 15000) =>
+  popup.waitForFunction((s) => document.querySelector(s).getClientRects().length > 0, { timeout, polling: 200 }, selector);
 
 // Firefox moves the tab into its extension process during this navigation and
 // the automation protocol does not report the load, so readiness is checked
-// on the page itself.
-async function loadPopup(popup, popupUrl) {
+// on the page itself. The settings are opened, as a reader who wants to change
+// one does, unless the popup is to be judged as it opens.
+async function loadPopup(popup, popupUrl, { adjust = true } = {}) {
   await popup.goto(popupUrl, { waitUntil: "domcontentloaded", timeout: 5000 }).catch(() => {});
   await popup.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null, {
     timeout: 15000,
   });
+  if (adjust) await popup.$eval("#adjust", (element) => element.click());
   await settlePopupFont(popup);
 }
 
@@ -213,26 +232,27 @@ const front = (target) => target.bringToFront().catch(() => {});
 // extension page: it shows how this browser's engine renders and operates the
 // popup, not that the installed popup was operated.
 async function openStandInPopup(browser, name) {
-  const directory = path.join(root, "dist", name, "popup");
+  const directory = path.join(root, "dist", name);
   const standIn =
-    "globalThis.browser = (() => { const data = {}; return { " +
+    `globalThis.browser = (() => { const data = { "readela.preferences": ${JSON.stringify(DEFAULT_PREFERENCES)} }; return { ` +
     "runtime: { id: 'stand-in', getManifest: () => ({ version: '0.0.0' }) }, " +
-    "tabs: { query: async () => [], sendMessage: async () => { throw new Error('no page'); } }, " +
+    "tabs: { query: async () => [{ id: 1 }], sendMessage: async () => ({ status: 'none', page: 'ready' }) }, " +
     "storage: { local: { get: async () => ({ ...data }), set: async (values) => { Object.assign(data, values); } }, " +
     "onChanged: { addListener() {}, removeListener() {} } } }; })();";
-  const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript" };
+  const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".woff2": "font/woff2" };
   const page = await browser.newPage();
   await page.setRequestInterception(true);
   page.on("request", (request) => {
     const url = new URL(request.url());
-    const file = path.join(directory, path.basename(url.pathname));
+    const file = path.join(directory, path.normalize(url.pathname));
     if (url.host !== "popup.readela.test" || !existsSync(file)) return request.abort();
-    let body = readFileSync(file, "utf8");
-    if (file.endsWith(".html")) body = body.replace('<script src="popup.js">', `<script>${standIn}</script><script src="popup.js">`);
+    let body = readFileSync(file);
+    if (file.endsWith(".html")) body = String(body).replace('<script src="popup.js">', `<script>${standIn}</script><script src="popup.js">`);
     return request.respond({ status: 200, contentType: types[path.extname(file)], body });
   });
-  await page.goto("https://popup.readela.test/popup.html", { waitUntil: "load" });
+  await page.goto("https://popup.readela.test/popup/popup.html", { waitUntil: "load" });
   await page.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null);
+  await page.$eval("#adjust", (element) => element.click());
   await settlePopupFont(page);
   return page;
 }
@@ -240,6 +260,12 @@ async function openStandInPopup(browser, name) {
 async function openPopup(browser, popupUrl) {
   const popup = await browser.newPage();
   await popup.setViewport({ width: 360, height: 640 });
+  await loadPopup(popup, popupUrl, { adjust: false });
+  // A reader who has chosen before. What a new one sees has a check of its own.
+  await popup.evaluate(async (defaults) => {
+    const { local } = (globalThis.browser ?? globalThis.chrome).storage;
+    if ((await local.get("readela.preferences"))["readela.preferences"] === undefined) await local.set({ "readela.preferences": defaults });
+  }, DEFAULT_PREFERENCES);
   await loadPopup(popup, popupUrl);
   return popup;
 }
@@ -588,18 +614,20 @@ async function checkReadingThemes({ name, page, choose, scheme, parts, report })
         // of another colour, and none left hanging out.
         // A scrollbar that fades in and out over the page is no part of what
         // the page painted there, so it is left out while this is looked at.
-        const unbarred = await page.addStyleTag({ content: "* { scrollbar-width: none !important; }" });
+        // The conversation is given room beside its column, so that what lies
+        // beyond the margin is its own ground.
+        const unbarred = await page.addStyleTag({ content: `* { scrollbar-width: none !important; } ${ROOMY}` });
         const beside = await page.evaluate((selector) => {
           const frame = document.querySelector(selector);
           frame.scrollIntoView({ block: "center" });
           const box = frame.getBoundingClientRect();
           return { left: box.left, right: box.right, y: box.top + box.height / 2 };
         }, names.tableFrame);
-        for (const x of [beside.left - 5, beside.right + 4]) {
+        for (const x of [beside.left - 5, beside.left - 24, beside.right + 4, beside.right + 23]) {
           const painted = await pixelAt(page, x, beside.y);
           assert.ok(near(painted, surface), `${label}: beside the table at ${Math.round(x)} is painted ${painted}, the surface is ${surface}`);
         }
-        for (const x of [beside.left - 14, beside.right + 13]) {
+        for (const x of [beside.left - 32, beside.right + 31]) {
           const painted = await pixelAt(page, x, beside.y);
           assert.ok(near(painted, rgb(site.surface)), `${label}: beyond the table's margin at ${Math.round(x)} is painted ${painted}, the page is ${rgb(site.surface)}`);
         }
@@ -738,12 +766,8 @@ async function checkTheme({ name, ui, page, scheme, emulate, report, choose }) {
   };
 
   await front(ui);
-  await ui.setViewport({ width: 320, height: 640 });
-  // Measured closed, also when a check before this one stopped with it open.
-  await ui.$eval("#help", (element) => {
-    element.open = false;
-  });
   await prepare(ui);
+  await ui.setViewport({ width: 320, height: 640 });
   const shown = await ui.evaluate(() => {
     const pair = (selector) => {
       const element = document.querySelector(selector);
@@ -756,27 +780,24 @@ async function checkTheme({ name, ui, page, scheme, emulate, report, choose }) {
     return {
       heading: pair("h1"),
       note: pair("#state-note"),
-      hint: pair("#place-note"),
-      legend: pair(".group legend"),
-      segment: pair(".segments label:not(:has(input:checked)) span"),
-      selected: pair(".segments label:has(input:checked) span"),
-      button: pair("#place-save"),
-      reset: pair("#reset"),
+      look: pair("[data-look] > :not(.swatch)"),
+      row: pair(".row-name b"),
+      value: pair(".row-name span"),
+      choice: pair(".cells label:not(:has(input:checked))"),
+      chosen: pair(".cells label:not(:first-child):has(input:checked)"),
+      place: pair("#place-save"),
       about: pair(".about"),
-      link: pair("#publisher"),
+      link: pair(".pair a"),
       fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-      height: Math.ceil(document.querySelector("main").getBoundingClientRect().height),
     };
   });
   assert.equal(shown.fits, true, "no horizontal overflow at 320px");
-  // Browsers cap a popup at about 600px; at its own size everything is
-  // reachable without scrolling.
-  assert.ok(shown.height <= 600, `popup height ${shown.height}`);
   const measured = {};
-  for (const key of ["heading", "note", "hint", "legend", "segment", "selected", "button", "reset", "about", "link"]) {
-    const ratio = contrast(rgb(shown[key].color), rgb(shown[key].background));
+  for (const [key, colours] of Object.entries(shown)) {
+    if (key === "fits") continue;
+    const ratio = contrast(rgb(colours.color), rgb(colours.background));
     measured[key] = Math.round(ratio * 100) / 100;
-    assert.ok(ratio >= 4.5, `${key}: contrast ${ratio.toFixed(2)}`);
+    assert.ok(ratio >= 5, `${key}: contrast ${ratio.toFixed(2)}`);
   }
   (report.popupContrast ??= {})[scheme] = measured;
   await ui.screenshot({ path: path.join(results, `${name}-popup-${scheme}.png`) });
@@ -854,6 +875,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
         font: value("font"),
         size: value("size"),
         spacing: value("spacing"),
+        width: value("width"),
         enabled: document.querySelector("#enabled").checked,
       };
     });
@@ -1115,6 +1137,74 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal(widths.scroll, true, "no horizontal scrolling introduced");
   });
 
+  await step("text width: narrow, wide or as wide as there is room, in the middle of the column, with its tables and code; in a small window the text is never wider than the window", async () => {
+    const measured = () =>
+      page.evaluate(() => {
+        const box = (selector) => {
+          const { left, right, width } = document.querySelector(selector).getBoundingClientRect();
+          return { left: Math.round(left), right: Math.round(right), width: Math.round(width), middle: (left + right) / 2 };
+        };
+        const scroller = document.querySelector("#scroller");
+        return {
+          reply: box("#md-fa"),
+          text: box("#p-en-start"),
+          table: box("#table-scroll"),
+          code: box("#code-block"),
+          own: box("#user-bubble-frame"),
+          composer: box("#composer-textarea"),
+          room: scroller.clientWidth,
+          left: Math.round(scroller.getBoundingClientRect().left),
+          sideways: scroller.scrollWidth > scroller.clientWidth,
+        };
+      });
+    const settled = async (width) => {
+      await page.waitForFunction((value) => document.documentElement.getAttribute("data-readela-width") === value, {}, width === "page" ? null : width);
+      await sleep(250);
+      return measured();
+    };
+    // The conversation has room beside its column, as it has on the site in a
+    // window of this size.
+    const roomy = await page.addStyleTag({ content: ROOMY });
+    await page.setViewport({ width: 1500, height: 900 });
+    await sleep(200);
+    const before = await measured();
+    const widths = {};
+    for (const width of ["narrow", "wide", "full"]) {
+      await choose("width", width);
+      const now = await settled(width);
+      widths[width] = now.reply.width;
+      assert.equal(now.sideways, false, `${width}: nothing to scroll sideways`);
+      assert.ok(Math.abs(now.reply.middle - before.reply.middle) <= 1, `${width}: ${now.reply.middle} against ${before.reply.middle}`);
+      assert.ok(now.reply.left >= now.left && now.reply.right <= now.left + now.room, `${width}: inside the conversation`);
+      // What is in the reply goes with it, and nothing else moves.
+      // This site sets a table a little wider than its text, on both sides.
+      for (const part of ["table", "code"]) assert.equal(now[part].width - now.reply.width, before[part].width - before.reply.width, `${width}: ${part}`);
+      assert.deepEqual([now.own, now.composer], [before.own, before.composer], `${width}: the reader's own messages and the composer`);
+      await page.screenshot({ path: path.join(results, `${name}-width-${width}.png`) });
+    }
+    assert.ok(widths.narrow < before.reply.width || before.reply.width <= 576, `narrow ${widths.narrow} of ${before.reply.width}`);
+    assert.equal(widths.narrow, Math.min(576, before.reply.width));
+    assert.ok(widths.wide > before.reply.width && widths.wide <= 960, `wide ${widths.wide} of ${before.reply.width}`);
+    assert.ok(widths.full > widths.wide, `full ${widths.full} against ${widths.wide}`);
+
+    // The window becomes small, and large again: the text follows.
+    await page.setViewport({ width: 480, height: 800 });
+    const small = await settled("full");
+    assert.equal(small.sideways, false);
+    assert.ok(small.reply.right <= small.left + small.room, `${small.reply.right} of ${small.room}`);
+    await page.screenshot({ path: path.join(results, `${name}-width-full-small.png`) });
+    await page.setViewport({ width: 1500, height: 900 });
+    await page.waitForFunction((width) => Math.abs(document.querySelector("#md-fa").getBoundingClientRect().width - width) <= 1, {}, widths.full);
+
+    // Off, and Original, give the site's own width back and leave nothing.
+    await choose("width", "page");
+    const after = await settled("page");
+    assert.deepEqual(after, before);
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.style.getPropertyValue("--readela-room"), document.querySelectorAll("[data-readela-column]").length]), ["", 0]);
+    await roomy.evaluate((element) => element.remove());
+    await page.setViewport({ width: 1100, height: 900 });
+  });
+
   await step("line spacing is 1.5, 1.75 or 2.0 for reading text in every script, and an earlier choice is read as the one beside it", async () => {
     const ratio = (fact) => Math.round((parseFloat(fact.lineHeight) / parseFloat(fact.fontSize)) * 100) / 100;
     // A paragraph that begins with an English word, an English one, a Persian
@@ -1126,7 +1216,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.waitForFunction(() => !document.documentElement.hasAttribute("data-readela-spacing"));
     const original = await inspect(page, [...reading, ...kept]);
     assert.deepEqual(
-      await popup.evaluate(() => [...document.querySelectorAll('input[name="spacing"]')].map((input) => `${input.value}:${input.parentElement.textContent.trim()}`)),
+      await popup.evaluate(() => [...document.querySelectorAll('input[name="spacing"]')].map((input) => `${input.value}:${input.getAttribute("aria-label")}`)),
       ["page:Original", "1.5:1.5", "1.75:1.75", "2.0:2.0"],
     );
     for (const spacing of ["1.5", "1.75", "2.0"]) {
@@ -1285,7 +1375,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await loadPopup(popup, popupUrl);
     await popup.waitForFunction(() => document.querySelector('input[name="size"]:checked')?.value === "125");
     assert.deepEqual(await picked(popup), {
-      direction: "auto", theme: "page", font: "sans", size: "125", spacing: "2.0", enabled: true,
+      direction: "auto", theme: "page", font: "sans", size: "125", spacing: "2.0", width: "page", enabled: true,
     });
     await front(page);
   });
@@ -1358,8 +1448,8 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal(counts.physicalStyle.match(/--readela-padding-start/g).length, 1);
   });
 
-  await step("reset returns reading settings to the page's own presentation and keeps Readela on", async () => {
-    await setPreference((p) => press(p, "#reset"));
+  await step("the Original look returns every setting but the direction to the page's own presentation and keeps Readela on", async () => {
+    await setPreference((p) => press(p, '[data-look="original"]'));
     await page.waitForFunction(() => !document.documentElement.hasAttribute("data-readela-size"));
     const state = await page.evaluate(() => ({
       root: document.documentElement.getAttributeNames().filter((name) => name.startsWith("data-readela")),
@@ -1368,12 +1458,9 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     }));
     assert.deepEqual(state, { root: [], zoom: "1", mark: "rtl" });
     assert.deepEqual(await picked(popup), {
-      direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", enabled: true,
+      direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", enabled: true,
     });
-    assert.equal(
-      await popup.$eval("#status", (element) => element.textContent),
-      "Settings reset. Bookmarks kept.",
-    );
+    assert.equal(await popup.$eval("#status", (element) => element.textContent), "", "a change that is stored says nothing");
   });
 
   await step("Original direction leaves the page's own direction alone while other aspects still apply", async () => {
@@ -1435,7 +1522,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     );
   const waitForNoPlace = (target) =>
     target.waitForFunction(() => document.querySelector("[data-readela-mark]") === null, { timeout: 8000, polling: 200 });
-  const SAVED = ["Bookmark saved.", "Bookmark updated."];
+  const SAVED = ["Place saved.", "Your place is now here."];
   const waitForNote = async (text, timeout = 8000) => {
     try {
       // Polled on a timer: the popup's tab is not always the one in front,
@@ -1450,6 +1537,8 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       throw new Error(`the popup says "${shown}" instead of "${text}"`);
     }
   };
+  const waitForPageNote = (text) =>
+    popup.waitForFunction((t) => document.querySelector("#state-note").textContent === t, { timeout: 12000, polling: 200 }, text);
   const placeButton = async (button, target = page) => {
     await front(popup);
     await press(popup, `#place-${button}`);
@@ -1457,10 +1546,10 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   };
   const buttons = () =>
     popup.evaluate(() => ({
-      save: document.querySelector("#place-save").textContent,
-      saveOff: document.querySelector("#place-save").disabled,
-      returnOff: document.querySelector("#place-return").disabled,
-      clearOff: document.querySelector("#place-clear").disabled,
+      save: document.querySelector("#place-save-text").textContent,
+      saveOff: document.querySelector("#place-save").getClientRects().length === 0,
+      returnOff: document.querySelector("#place-return").getClientRects().length === 0,
+      clearOff: document.querySelector("#place-clear").getClientRects().length === 0,
     }));
   // The conversation scrolls in a region of its own; these move it at once.
   const scrollTop = (target = page, selector = "#scroller") => target.$eval(selector, (element) => element.scrollTop);
@@ -1478,12 +1567,12 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       value,
     );
   const state = () =>
-    popup.evaluate(() => [document.querySelector("#place-save").textContent, document.querySelector("#place-total").textContent].filter(Boolean).join(" · "));
+    popup.evaluate(() => [document.querySelector("#place-save-text").textContent, document.querySelector("#place-total").textContent].filter(Boolean).join(" · "));
   const waitForState = async (text, timeout = 8000) => {
     try {
       await popup.waitForFunction(
         (t) =>
-          [document.querySelector("#place-save").textContent, document.querySelector("#place-total").textContent]
+          [document.querySelector("#place-save-text").textContent, document.querySelector("#place-total").textContent]
             .filter(Boolean)
             .join(" · ")
             .startsWith(t),
@@ -1560,37 +1649,36 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     const tab = await tabOf("ChatGPT");
     assert.ok(Number.isInteger(tab), "the popup can reach the page without a tabs permission");
     await loadPopup(popup, popupAddress);
-    await popup.waitForFunction(() => !document.querySelector("#place-save").disabled, { polling: 200 });
-    assert.deepEqual(await buttons(), { save: "Save place", saveOff: false, returnOff: true, clearOff: true });
-    assert.equal(await state(), "Save place · 0 total");
-    // Under the buttons: what holds for this conversation, until an action has something to say. Nothing is claimed before anything is saved.
+    await waitUntilShown(popup, "#place-save");
+    assert.deepEqual(await buttons(), { save: "Save my place", saveOff: false, returnOff: true, clearOff: true });
+    assert.equal(await state(), "Save my place · none");
+    // Under the buttons: nothing, until an action has something to say.
     const said = () =>
       popup.evaluate(() => {
         const note = document.querySelector("#place-note");
         const buttons = document.querySelector(".actions").getBoundingClientRect();
-        const footer = document.querySelector("footer").getBoundingClientRect();
         const box = note.getBoundingClientRect();
-        return { text: note.textContent, warning: note.dataset.kind === "warning", underButtons: box.top >= buttons.bottom && box.bottom <= footer.top };
+        return { text: note.textContent, warning: note.dataset.kind === "warning", underButtons: note.textContent === "" || box.top >= buttons.bottom };
       });
-    assert.deepEqual(await said(), { text: "Save your place in this conversation.", warning: false, underButtons: true });
-    assert.deepEqual(await popup.evaluate(() => [...document.querySelectorAll(".actions button.primary")].map((button) => button.textContent)), ["Save place"]);
+    assert.deepEqual(await said(), { text: "", warning: false, underButtons: true });
+    assert.deepEqual(await popup.evaluate(() => [...document.querySelectorAll(".actions .main")].filter((button) => !button.hidden).map((button) => button.textContent)), ["Save my place"]);
 
     await select("p-en");
     await placeButton("save");
     await waitForPlace(page, "p-en");
     await waitForNote(SAVED);
-    assert.deepEqual(await buttons(), { save: "Update", saveOff: false, returnOff: false, clearOff: false });
-    assert.equal(await state(), "Update · 1 total");
-    assert.deepEqual(await said(), { text: "Bookmark saved.", warning: false, underButtons: true }, "what was done is said under the buttons");
-    assert.deepEqual(await popup.evaluate(() => [...document.querySelectorAll(".actions button.primary")].map((button) => button.textContent)), ["Return"]);
+    assert.deepEqual(await buttons(), { save: "Move here", saveOff: false, returnOff: false, clearOff: false });
+    assert.equal(await state(), "Move here · 1 conversation");
+    assert.deepEqual(await said(), { text: "Place saved. It has the same mark on the page.", warning: false, underButtons: true }, "what was done is said under the buttons");
+    assert.deepEqual(await popup.evaluate(() => [...document.querySelectorAll(".actions .main")].filter((button) => !button.hidden).map((button) => button.textContent)), ["Return to my place"]);
     // Opened again, the popup says what holds for the conversation now.
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
-    assert.equal((await said()).text, "A bookmark is saved in this conversation.");
+    await waitForState("Move here · 1 conversation");
+    assert.equal((await said()).text, "");
 
     const shown = await bar("p-en");
-    assert.equal(shown.width, 5, "a bar, not a hairline");
-    assert.equal(parseFloat(shown.left), -14, "on the leading edge of a left-to-right paragraph");
+    assert.equal(shown.width, 10, "a ribbon that is seen");
+    assert.equal(parseFloat(shown.left), -22, "before the leading edge of a left-to-right paragraph");
     assert.ok(isColour(shown.colour, PAGE_MARK.mark), shown.colour);
     assert.notEqual(shown.tint, "rgba(0, 0, 0, 0)", "the saved block is tinted");
 
@@ -1619,12 +1707,12 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // At the very beginning the heading kept for screen readers comes first in
     // the document. It is not something a reader reads, so the real heading is saved.
     await scrollTo("start");
-    assert.equal((await buttons()).save, "Update");
+    assert.equal((await buttons()).save, "Move here");
     await placeButton("save");
     await waitForPlace(page, "h-fa");
     await waitForNote(SAVED);
     assert.equal((await storedMarks()).items[0].t, "h");
-    assert.equal(await state(), "Update · 1 total", "an update does not add to the count");
+    assert.equal(await state(), "Move here · 1 conversation", "an update does not add to the count");
 
     // The bar the site keeps on top covers the first paragraph and the top of
     // the second. The second is technically in view and its beginning is not:
@@ -1655,7 +1743,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await putAt("p-punct", 56);
     await placeButton("save");
     await waitForPlace(page, "p-punct");
-    assert.equal(parseFloat((await bar("p-punct")).right), -14, "on the leading edge of a right-to-left paragraph");
+    assert.equal(parseFloat((await bar("p-punct")).right), -22, "on the leading edge of a right-to-left paragraph");
 
     // A selection in view says exactly which paragraph, also one that begins under the bar.
     await putAt("p-en-start", 30);
@@ -1671,17 +1759,17 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await waitForPlace(page, "p-inline");
     assert.equal(await page.$eval("#user-bubble-frame", (element) => element.querySelector("[data-readela-mark]")), null);
     await page.evaluate(() => getSelection().removeAllRanges());
-    assert.equal(await state(), "Update · 1 total");
+    assert.equal(await state(), "Move here · 1 conversation");
   });
 
   await step("identical paragraphs that cannot be told apart are not saved, and the place saved before is kept", async () => {
     const before = await storedMarks();
     await select("p-same-2");
     await placeButton("save");
-    await waitForNote("This paragraph matches another one. Choose a different paragraph.");
+    await waitForNote("This paragraph looks the same as another one. Choose a different paragraph.");
     assert.deepEqual(await storedMarks(), before);
     assert.deepEqual(await places(page), ["p-inline:exact"]);
-    assert.deepEqual(await buttons(), { save: "Update", saveOff: false, returnOff: false, clearOff: false });
+    assert.deepEqual(await buttons(), { save: "Move here", saveOff: false, returnOff: false, clearOff: false });
     await page.evaluate(() => getSelection().removeAllRanges());
   });
 
@@ -1689,7 +1777,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await scrollTo("end");
     assert.equal(await inView("p-inline"), false);
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.");
+    await waitForNote("You are back at your place.");
     // The popup said so after the fact: the place is there to be read already,
     // its beginning below the bar the site keeps on top and not far below it.
     assert.equal(await inView("p-inline"), true);
@@ -1718,7 +1806,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
       await scrollTo("end");
       await placeButton("return");
-      await waitForNote("Returned to your bookmark.");
+      await waitForNote("You are back at your place.");
       const calm = await page.evaluate(() => getComputedStyle(document.querySelector("#p-inline")).animationName);
       assert.equal(await inView("p-inline"), true);
       assert.equal(calm, "none");
@@ -1735,7 +1823,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.evaluate(() => getSelection().removeAllRanges());
     await scrollTo("start");
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.");
+    await waitForNote("You are back at your place.");
     assert.deepEqual(await places(page), ["p-twin-again:exact"]);
     assert.equal(await inView("p-twin-again"), true);
 
@@ -1750,11 +1838,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await putAt("p-en", 80);
     const before = await scrollTop();
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.", 20000);
+    await waitForNote("Your place was not found. It is still saved.", 20000);
     assert.deepEqual(await places(page), [], "no other paragraph is marked");
     assert.equal(await scrollTop(), before, "the conversation is back where the reader was");
     assert.equal((await storedMarks()).items.length, 1, "a place that is not found is not deleted");
-    assert.deepEqual(await buttons(), { save: "Update", saveOff: false, returnOff: false, clearOff: false });
+    assert.deepEqual(await buttons(), { save: "Move here", saveOff: false, returnOff: false, clearOff: false });
 
     // The response comes back (the site loaded it): so does the place.
     await page.evaluate(() => window.readelaTwinNext.before(window.readelaTwin));
@@ -1773,29 +1861,30 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await sleep(1600);
     assert.deepEqual(await places(page), ["p-twin-again:exact"]);
     await loadPopup(popup, popupAddress);
-    await waitForState("Update");
-    assert.equal((await buttons()).save, "Update");
+    await waitForState("Move here");
+    assert.equal((await buttons()).save, "Move here");
     await scrollTo("start");
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.");
+    await waitForNote("You are back at your place.");
     assert.equal(await inView("p-twin-again"), true);
 
     // Another conversation has no place, though the page shows the same words.
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture-2"));
     await waitForNoPlace(page);
     await loadPopup(popup, popupAddress);
-    await popup.waitForFunction(() => document.querySelector("#place-save").textContent === "Save place", { polling: 200 });
-    assert.deepEqual(await buttons(), { save: "Save place", saveOff: false, returnOff: true, clearOff: true });
+    await popup.waitForFunction(() => document.querySelector("#place-save-text").textContent === "Save my place", { polling: 200 });
+    assert.deepEqual(await buttons(), { save: "Save my place", saveOff: false, returnOff: true, clearOff: true });
     // A page that shows no conversation cannot hold one.
     await page.evaluate(() => history.pushState({}, "", "/"));
     await loadPopup(popup, popupAddress);
-    await waitForNote("Open a conversation to use bookmarks.");
-    assert.deepEqual(await buttons(), { save: "Save place", saveOff: true, returnOff: true, clearOff: true });
+    await waitForPageNote("Nothing to read here yet");
+    assert.equal(await popup.$eval("#card", (element) => element.hidden), true, "a new chat is not a fault, and nothing is said about one");
+    assert.deepEqual(await buttons(), { save: "Save my place", saveOff: true, returnOff: true, clearOff: true });
 
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture"));
     await waitForPlace(page, "p-twin-again");
     await loadPopup(popup, popupAddress);
-    await waitForState("Update");
+    await waitForState("Move here");
     assert.equal((await storedMarks()).items.length, 1);
   });
 
@@ -1810,7 +1899,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.match((await bar("p-twin-again")).image, /repeating-linear-gradient/, "an approximate place has a broken bar");
     await scrollTo("start");
     await placeButton("return");
-    await waitForNote("Returned near your bookmark. The paragraph has changed.");
+    await waitForNote("You are near your place. That paragraph has changed.");
     assert.equal(await inView("p-twin-again"), true);
 
     // A neighbour changes too: nothing is left to trust.
@@ -1823,7 +1912,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await scrollTo("start");
     const before = await scrollTop();
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.");
+    await waitForNote("Your place was not found. It is still saved.");
     await sleep(500);
     assert.deepEqual(await places(page), []);
     assert.equal(await scrollTop(), before, "the page did not jump anywhere");
@@ -1836,7 +1925,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     });
     await waitForPlace(page, "p-twin-again");
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.");
+    await waitForNote("You are back at your place.");
   });
 
   await step("the place stays clear on Paper and Night, with reading text still at 10:1 on its tint", async () => {
@@ -1873,16 +1962,16 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.waitForFunction(() => document.querySelector("[data-readela-mark], [data-readela-dir]") === null);
     assert.deepEqual(await footprint(page), { marked: 0, customProperties: 0 });
     assert.equal((await storedMarks()).items.length, 1);
-    await waitForNote("Turn Readela on to use bookmarks.");
+    await waitForPageNote("Off");
     assert.deepEqual(
       await popup.evaluate(() =>
-        ["#settings", "#place-save", "#place-return", "#place-clear"].map((selector) => document.querySelector(selector).disabled),
+        ["#settings", "#place-save", "#place-return", "#place-clear"].map((selector) => document.querySelector(selector).getClientRects().length === 0),
       ),
       [true, true, true, true],
     );
     await setPreference((p) => press(p, "#enabled"));
     await waitForPlace(page, "p-punct");
-    await popup.waitForFunction(() => !document.querySelector("#place-return").disabled, { polling: 200 });
+    await waitUntilShown(popup, "#place-return");
   });
 
   await step("with every aspect Original the place is the only thing on the page; Clear removes it and the work", async () => {
@@ -1905,10 +1994,10 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.deepEqual(await footprint(page), { marked: 2, customProperties: 0 });
 
     await placeButton("clear");
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     assert.deepEqual(await footprint(page), { marked: 0, customProperties: 0 });
     assert.deepEqual((await storedMarks()).items, []);
-    assert.deepEqual(await buttons(), { save: "Save place", saveOff: false, returnOff: true, clearOff: true });
+    assert.deepEqual(await buttons(), { save: "Save my place", saveOff: false, returnOff: true, clearOff: true });
     // Nothing is left to keep current, so new content is not read at all.
     await page.evaluate(() => {
       const paragraph = document.createElement("p");
@@ -1939,13 +2028,13 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       try {
         await select("p-en");
         await placeButton("save");
-        await waitForNote("Could not confirm the bookmark was saved.");
+        await waitForNote("Could not confirm that your place was saved.");
         assert.equal(await popup.$eval("#place-note", (element) => element.dataset.kind), "warning");
         assert.deepEqual(await places(page), [], "no place is shown for a save that did not happen");
-        assert.equal(await state(), "Save place · 0 total", "nor counted");
+        assert.equal(await state(), "Save my place · none", "nor counted");
         assert.deepEqual(await page.evaluate(() => document.querySelectorAll("[data-readela-saved]").length), 0, "nor marked in the sidebar");
         assert.deepEqual((await storedMarks()).items, []);
-        assert.deepEqual(await buttons(), { save: "Save place", saveOff: false, returnOff: true, clearOff: true });
+        assert.deepEqual(await buttons(), { save: "Save my place", saveOff: false, returnOff: true, clearOff: true });
       } finally {
         await popup.evaluate(async () => {
           const extension = globalThis.browser ?? globalThis.chrome;
@@ -1957,7 +2046,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await waitForPlace(page, "p-en");
       await waitForNote(SAVED);
       await placeButton("clear");
-      await waitForNote("Bookmark removed.");
+      await waitForNote("Place removed.");
       await page.evaluate(() => getSelection().removeAllRanges());
     });
   }
@@ -2020,12 +2109,12 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // Another conversation, listed in the sidebar under its project route.
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture-2"));
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 1 total");
+    await waitForState("Save my place · 1 conversation");
     await select("p-en");
     await placeButton("save");
     await waitForNote(SAVED);
     await rowsAre(["row-project", "row-this"]);
-    assert.equal(await state(), "Update · 2 total");
+    assert.equal(await state(), "Move here · 2 conversations");
     await page.evaluate(() => getSelection().removeAllRanges());
 
     // A row that appears later, and a list the site renders again.
@@ -2059,7 +2148,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await extension.storage.local.set({ "readela.marks": marks });
     });
     await rowsAre(["row-late", "row-this"]);
-    await waitForState("Save place · 1 total");
+    await waitForState("Save my place · 1 conversation");
     await waitForNoPlace(page);
 
     // Off hides every bookmark and keeps what is stored; on brings them back.
@@ -2072,11 +2161,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // Clear removes it.
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture"));
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     await placeButton("clear");
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await rowsAre([]);
-    assert.equal(await state(), "Save place · 0 total");
+    assert.equal(await state(), "Save my place · none");
   });
 
   await step("a thousand conversations can have a place; at the limit a new one is refused, none is dropped, and the popup says so", async () => {
@@ -2090,30 +2179,30 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await extension.storage.local.set({ "readela.marks": { version: 2, items } });
     });
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 999 total");
+    await waitForState("Save my place · 999 conversations");
 
     // 999 saved: this conversation is the thousandth.
     await select("p-en");
     await placeButton("save");
     await waitForPlace(page, "p-en");
     await waitForNote(SAVED);
-    assert.equal(await state(), "Update · 1000 total");
+    assert.equal(await state(), "Move here · 1000 conversations");
     // At the limit a conversation that has a place can still move it.
     await select("p-en-quote");
     await placeButton("save");
     await waitForPlace(page, "p-en-quote");
     await waitForNote(SAVED);
-    assert.equal(await state(), "Update · 1000 total");
+    assert.equal(await state(), "Move here · 1000 conversations");
     assert.equal((await storedMarks()).items.length, 1000);
 
     // Another conversation is refused, and nothing is given up for it.
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture-3"));
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 1000 total");
+    await waitForState("Save my place · 1000 conversations");
     const full = await storedMarks();
     await select("p-en");
     await placeButton("save");
-    await waitForNote("All 1000 bookmarks are in use. Open a bookmarked conversation and remove its bookmark to save a new one.");
+    await waitForNote("All 1000 places are in use. Open a conversation that has one and remove it there first.");
     // Said under the bookmark's buttons, as a warning: a sign before the words, not a colour alone.
     assert.deepEqual(
       await popup.evaluate(() => {
@@ -2123,7 +2212,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
         return {
           warning: note.dataset.kind === "warning",
           sign: sign.content !== "none" && parseFloat(sign.width) > 0,
-          underButtons: box.top >= document.querySelector(".actions").getBoundingClientRect().bottom && box.bottom <= document.querySelector("footer").getBoundingClientRect().top,
+          underButtons: box.top >= document.querySelector(".actions").getBoundingClientRect().bottom,
           settings: document.querySelector("#status").textContent,
         };
       }),
@@ -2133,22 +2222,22 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal(full.items[0].k, hex(1), "the oldest place is still there");
     assert.deepEqual(await places(page), [], "nothing is shown for a place that was not saved");
     assert.equal(await page.$eval("#row-other", (element) => element.hasAttribute("data-readela-saved")), false);
-    assert.equal(await state(), "Save place · 1000 total");
+    assert.equal(await state(), "Save my place · 1000 conversations");
 
     // Clearing one place makes room for one.
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture"));
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1000 total");
+    await waitForState("Move here · 1000 conversations");
     await placeButton("clear");
-    await waitForNote("Bookmark removed.");
-    assert.equal(await state(), "Save place · 999 total");
+    await waitForNote("Place removed.");
+    assert.equal(await state(), "Save my place · 999 conversations");
     await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture-3"));
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 999 total");
+    await waitForState("Save my place · 999 conversations");
     await select("p-en");
     await placeButton("save");
     await waitForNote(SAVED);
-    assert.equal(await state(), "Update · 1000 total");
+    assert.equal(await state(), "Move here · 1000 conversations");
     assert.equal(await page.$eval("#row-other", (element) => element.hasAttribute("data-readela-saved")), true);
 
     await popup.evaluate(async () => {
@@ -2160,7 +2249,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       getSelection().removeAllRanges();
     });
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
     await waitForNoPlace(page);
   });
 
@@ -2262,7 +2351,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal((await storedMarks()).items.length, 0);
     await front(page);
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
   });
 
   await step("the browser's own command bookmarks or updates exactly as the popup does; it has no key until the reader gives it one, and the page listens for none", async () => {
@@ -2310,7 +2399,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // A browser may hand the entries back in an order of its own.
     assert.deepEqual(
       Object.entries(declared.commands).map(([command, entry]) => `${command}: ${entry.description}`).sort(),
-      ["bookmark-remove: Remove the bookmark", "bookmark-return: Return to the bookmark", "bookmark: Save the bookmark at the reading position, or update it"],
+      ["bookmark-remove: Remove my place", "bookmark-return: Return to my place", "bookmark: Save my place in the conversation, or move it here"],
     );
     for (const command of Object.values(declared.commands)) assert.equal(command.suggested_key ?? null, null, "no key is suggested");
     // The browser holds all three, each without a key.
@@ -2332,6 +2421,8 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // The popup says what the browser holds, and opens the browser's own settings.
     const shortcutLine = () =>
       popup.evaluate(() => {
+        // They are in Help, a view of its own.
+        if (document.querySelector("#help-view").hidden) document.querySelector("#help-open").click();
         const at = (selector) => [...new Set([...document.querySelectorAll(selector)].map((cell) => Math.round(cell.getBoundingClientRect().left)))];
         const middle = (selector) => (document.querySelector(selector).getBoundingClientRect().top + document.querySelector(selector).getBoundingClientRect().bottom) / 2;
         return {
@@ -2349,7 +2440,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
           total: document.querySelector("#shortcuts").contains(document.querySelector("#place-total")) ? "among the shortcuts" : "apart",
         };
       });
-    const NO_KEYS = { shown: true, heading: "Shortcuts", state: "Not set", action: "Set shortcuts", beside: true, pairs: [], columns: true, total: "apart" };
+    const NO_KEYS = { shown: true, heading: "Shortcuts", state: "none set", action: "Set shortcuts", beside: true, pairs: [], columns: true, total: "apart" };
     await loadPopup(popup, popupAddress);
     await popup.waitForFunction(() => !document.querySelector("#shortcuts").hidden, { polling: 200 });
     assert.deepEqual(await shortcutLine(), NO_KEYS);
@@ -2367,7 +2458,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await popup.evaluate(() => browser.commands.update({ name: "bookmark", shortcut: "Alt+Shift+9" }));
       await loadPopup(popup, popupAddress);
       await popup.waitForFunction(() => document.querySelectorAll("#shortcut-list dt").length === 1, { polling: 200 });
-      assert.deepEqual(await shortcutLine(), { ...NO_KEYS, state: "", action: "Change shortcuts", pairs: [["Save place / Update", "Alt+Shift+9"]] });
+      assert.deepEqual(await shortcutLine(), { ...NO_KEYS, state: "", action: "Change shortcuts", pairs: [["Save or move", "Alt+Shift+9"]] });
       await popup.evaluate(() => browser.commands.update({ name: "bookmark-return", shortcut: "Alt+Shift+8" }));
       await loadPopup(popup, popupAddress);
       await popup.waitForFunction(() => document.querySelectorAll("#shortcut-list dt").length === 2, { polling: 200 });
@@ -2375,7 +2466,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
         ...NO_KEYS,
         state: "",
         action: "Change shortcuts",
-        pairs: [["Save place / Update", "Alt+Shift+9"], ["Return", "Alt+Shift+8"]],
+        pairs: [["Save or move", "Alt+Shift+9"], ["Return", "Alt+Shift+8"]],
       });
       await popup.evaluate(() => browser.commands.update({ name: "bookmark-remove", shortcut: "Alt+Shift+7" }));
       await loadPopup(popup, popupAddress);
@@ -2384,7 +2475,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
         ...NO_KEYS,
         state: "",
         action: "Change shortcuts",
-        pairs: [["Save place / Update", "Alt+Shift+9"], ["Return", "Alt+Shift+8"], ["Remove", "Alt+Shift+7"]],
+        pairs: [["Save or move", "Alt+Shift+9"], ["Return", "Alt+Shift+8"], ["Remove", "Alt+Shift+7"]],
       });
       await popup.evaluate(() => browser.commands.reset("bookmark-remove"));
       await popup.evaluate(() => browser.commands.reset("bookmark-return"));
@@ -2406,11 +2497,8 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.ok(opened !== null, `the browser's shortcut settings (${settings}) were opened`);
       await opened.close().catch(() => {});
       await front(popup);
-      // Nothing is said about shortcuts when the settings opened: the line still says what holds for the conversation.
-      assert.match(
-        await popup.$eval("#place-note", (element) => element.textContent),
-        /^(Save your place in this conversation\.|A bookmark is saved in this conversation\.)$/,
-      );
+      assert.equal(await popup.$eval("#shortcut-note", (element) => element.textContent), "", "nothing is said when the settings opened");
+      await popup.$eval("#help-close", (element) => element.click());
     }
 
     await front(page);
@@ -2425,14 +2513,14 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal(await page.$eval("#p-inline", (element) => element.hasAttribute("data-readela-flash")), true, "the bookmarked paragraph says so itself");
     assert.equal((await storedMarks()).items.length, 1);
     assert.equal(await page.$eval("#row-this", (element) => element.hasAttribute("data-readela-saved")), true);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
 
     // With a selection: that paragraph; an update, so the total stays.
     await select("p-en");
     await give(tab);
     await waitForPlace(page, "p-en");
     assert.equal((await storedMarks()).items.length, 1);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
 
     // Return and Remove have commands of their own, which do what the
     // popup's buttons do: Return brings the bookmark into view and shows it,
@@ -2449,7 +2537,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await waitForNoPlace(page);
     assert.equal((await storedMarks()).items.length, 0);
     assert.equal(await page.$eval("#row-this", (element) => element.hasAttribute("data-readela-saved")), false);
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
     // With nothing bookmarked, Return and Remove by command do nothing.
     const before = await scrollTop();
     await give(tab, "bookmark-return");
@@ -2464,7 +2552,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await select("p-en");
     await give(tab);
     await waitForPlace(page, "p-en");
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     const saved = JSON.stringify(await storedMarks());
 
     // The page listens for no key of its own: the combination an earlier
@@ -2524,7 +2612,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await page.waitForFunction(() => document.querySelector("[data-readela-flash]") === null, { timeout: 6000, polling: 100 });
       await loadPopup(popup, popupAddress);
       await placeButton("clear");
-      await waitForNote("Bookmark removed.");
+      await waitForNote("Place removed.");
       await popup.evaluate(async () => {
         const extension = globalThis.browser ?? globalThis.chrome;
         const used = await extension.storage.local.getBytesInUse(null);
@@ -2572,9 +2660,9 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
 
     await blur();
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     await placeButton("clear");
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await page.setViewport({ width: 1100, height: 900 });
   });
 
@@ -2607,7 +2695,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   await begin("long-search");
   await step("ChatGPT, long conversation: a place far above is found from the end, where the site first has to load what came before", async () => {
     await openLong();
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
     // It opens at its end, on its last five turns; a positive scrollTop does nothing here.
     assert.deepEqual(
       await page.$eval(LT, (element) => {
@@ -2638,10 +2726,10 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal(await loadedFrom(), 35);
     assert.deepEqual(await places(page), []);
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     const began = Date.now();
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.", 40000);
+    await waitForNote("You are back at your place.", 40000);
     report.longReturnMs = Date.now() - began;
     assert.deepEqual(await places(page), ["lt-same-6:exact"], "the same sentence in thirty other replies is not marked");
     assert.equal(await inView("lt-same-6", page, LT), true, "the place is clearly in view below the bar");
@@ -2661,7 +2749,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.waitForFunction(() => !window.readelaTurns().includes(38), { polling: 100 });
     await waitForNoPlace(page);
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.", 40000);
+    await waitForNote("You are back at your place.", 40000);
     assert.deepEqual(await places(page), ["lt-same-38:exact"]);
     assert.equal(await inView("lt-same-38", page, LT), true);
 
@@ -2678,20 +2766,20 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaNeverLoad = true;
     });
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.", 40000);
+    await waitForNote("Your place was not found. It is still saved.", 40000);
     assert.deepEqual(await places(page), [], "no other reply is marked");
     assert.equal(await scrollTop(page, LT), 0, "the conversation is back at its end, where the reader was");
     assert.equal((await storedMarks()).items.length, 1);
-    assert.equal(await state(), "Update · 1 total");
+    assert.equal(await state(), "Move here · 1 conversation");
 
     // The reader takes over while the search is under way.
     await placeButton("return");
-    await waitForNote("Looking for your bookmark");
+    await waitForNote("Looking for your place");
     await page.mouse.move(700, 300);
     await page.mouse.wheel({ deltaY: -200 });
-    await waitForNote("Return stopped. Your bookmark is still saved.", 20000);
+    await waitForNote("Return stopped. Your place is still saved.", 20000);
     const where = await scrollTop(page, LT);
     await sleep(900);
     assert.equal(await scrollTop(page, LT), where, "nothing moves the conversation after the reader took over");
@@ -2708,10 +2796,10 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaLoadDelay = 900;
     });
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     const limitBegan = Date.now();
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.", 45000);
+    await waitForNote("Your place was not found. It is still saved.", 45000);
     report.longLimitMs = Date.now() - limitBegan;
     assert.ok(report.longLimitMs >= 29000 && report.longLimitMs < 36000, `the search ended after ${report.longLimitMs} ms`);
     assert.deepEqual(await places(page), [], "no other reply is marked");
@@ -2726,7 +2814,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaLoadDelay = 100;
     });
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.", 40000);
+    await waitForNote("You are back at your place.", 40000);
     assert.deepEqual(await places(page), ["lt-same-6:exact"]);
     assert.equal(await inView("lt-same-6", page, LT), true);
   });
@@ -2753,7 +2841,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       }, 40);
     });
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.", 20000);
+    await waitForNote("You are back at your place.", 20000);
     assert.equal(await page.evaluate(() => window.readelaShifts), 1, "the site did move the conversation after the jump");
     const seen = await page.evaluate(() => {
       clearInterval(window.readelaWatch);
@@ -2775,7 +2863,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaSettleAlways = true;
     });
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.", 30000);
+    await waitForNote("Your place was not found. It is still saved.", 30000);
     assert.ok((await page.evaluate(() => window.readelaShifts)) >= 2, "the place was put back, and moved again");
     assert.equal((await storedMarks()).items.length, 1);
     await page.evaluate(() => {
@@ -2784,18 +2872,18 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     });
 
     await placeButton("clear");
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await page.goto(FIXTURE_URL, { waitUntil: "load" });
     await waitForMark(page, "#p-en-start", "rtl");
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
   });
 
   await begin("long-reopened");
   await step("ChatGPT, long conversation opened at its end: earlier turns that load unevenly are waited for and the place reached; a load that comes too late, and a look-alike of a turn that is gone, end in not found with the conversation where it was", async () => {
     // The reader saves the closing line of turn 7; the same sentence ends every reply.
     await openLong();
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
     await showTurn(6);
     await select("lt-same-6");
     await placeButton("save");
@@ -2812,14 +2900,14 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.deepEqual([await loadedFrom(), await scrollTop(page, LT), await places(page)], [35, 0, []]);
       await page.evaluate(prepare, value);
       await loadPopup(popup, popupAddress);
-      await waitForState("Update · 1 total");
+      await waitForState("Move here · 1 conversation");
     };
     const untouched = async (what) => {
       assert.deepEqual(await places(page), [], `${what}: no reply is marked`);
       assert.equal(await page.evaluate(() => document.querySelector("[data-readela-flash]")), null, `${what}: nothing is pointed at`);
       assert.equal(await scrollTop(page, LT), 0, `${what}: the conversation is at its end, where the reader was`);
       assert.equal((await storedMarks()).items.length, 1, `${what}: the bookmark is kept`);
-      assert.equal(await state(), "Update · 1 total");
+      assert.equal(await state(), "Move here · 1 conversation");
     };
 
     // 1. Six loads are needed, and they come unevenly, two of them slowly.
@@ -2827,7 +2915,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaLoadDelays = delays;
     }, [150, 1400, 300, 2000, 200, 900]);
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.", 40000);
+    await waitForNote("You are back at your place.", 40000);
     assert.deepEqual(await places(page), ["lt-same-6:exact"], "the same sentence in the other replies is not marked");
     assert.equal(await inView("lt-same-6", page, LT), true, "the place is clearly in view below the bar");
     assert.ok((await page.evaluate(() => window.readelaLoads)) >= 6, "every load on the way was waited for");
@@ -2842,14 +2930,14 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaLoadDelays = delays;
     }, [200, 5000]);
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.", 40000);
+    await waitForNote("Your place was not found. It is still saved.", 40000);
     await untouched("a load that has not come");
     assert.equal(await page.evaluate(() => window.readelaLoads), 1, "the slow load was still under way when the search ended");
     await page.waitForFunction(() => window.readelaLoads === 2, { polling: 100, timeout: 10000 });
     await sleep(700);
     await untouched("after the load came");
     await placeButton("return");
-    await waitForNote("Returned to your bookmark.", 40000);
+    await waitForNote("You are back at your place.", 40000);
     assert.deepEqual(await places(page), ["lt-same-6:exact"]);
     assert.equal(await inView("lt-same-6", page, LT), true);
 
@@ -2861,7 +2949,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaLoadDelay = 60;
     }, 6);
     await placeButton("return");
-    await waitForNote("Your bookmark was not found. It is still saved.", 45000);
+    await waitForNote("Your place was not found. It is still saved.", 45000);
     await untouched("a look-alike");
     assert.equal(await loadedFrom(), 0, "the whole conversation was loaded on the way");
     await showTurn(6);
@@ -2875,13 +2963,13 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.goto(CHATGPT_LONG_URL, { waitUntil: "load" });
     await page.waitForFunction(() => document.querySelector("[data-readela-dir]") !== null, { polling: 200 });
     await loadPopup(popup, popupAddress);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     await placeButton("clear");
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await page.goto(FIXTURE_URL, { waitUntil: "load" });
     await waitForMark(page, "#p-en-start", "rtl");
     await loadPopup(popup, popupAddress);
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
   });
 
   // Where real input cannot reach the extension page, these two checks run on
@@ -2892,29 +2980,131 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     : "installed popup operated through its DOM; keyboard and contrast checked on a stand-in rendering of the same files";
 
   await begin("popup");
+  await step("a new reader is asked to pick a look; one tap sets it, on the page and for good, and the direction stays as it was", async () => {
+    await popup.evaluate(() => (globalThis.browser ?? globalThis.chrome).storage.local.remove("readela.preferences"));
+    await front(popup);
+    await loadPopup(popup, popupAddress, { adjust: false });
+    await popup.waitForFunction(() => document.querySelector("#state-note").textContent === "Working on this page", { polling: 200 });
+    const facts = () =>
+      popup.evaluate(() => {
+        const shown = (selector) => document.querySelector(selector).getClientRects().length > 0;
+        return {
+          asks: shown("#first-title"),
+          pressed: [...document.querySelectorAll("[data-look]")].filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => button.dataset.look),
+          settings: shown("#rows"),
+          place: shown("#place"),
+          mix: shown("#mix"),
+          undo: shown("#undo"),
+        };
+      });
+    assert.deepEqual(await facts(), { asks: true, pressed: ["original"], settings: false, place: false, mix: false, undo: false });
+    await press(popup, '[data-look="paper"]');
+    await popup.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "paper", { polling: 100 });
+    assert.deepEqual((await facts()).pressed, ["paper"]);
+    await front(page);
+    await page.waitForFunction(() => {
+      const { dataset } = document.documentElement;
+      return dataset.readelaTheme === "paper" && dataset.readelaFont === "sans" && dataset.readelaSize === "110" && dataset.readelaSpacing === "1.75";
+    });
+    await front(popup);
+
+    // Opened again there is nothing to ask, and the look is on.
+    await loadPopup(popup, popupAddress, { adjust: false });
+    await waitUntilShown(popup, "#place-save");
+    assert.deepEqual(await facts(), { asks: false, pressed: ["paper"], settings: false, place: true, mix: false, undo: false });
+
+    // A setting of the reader's own makes it a mix; a look that replaces the
+    // mix can be undone, and says nothing about the direction.
+    await popup.$eval("#adjust", (element) => element.click());
+    const mine = { direction: "rtl", theme: "paper", font: "sans", size: "125", spacing: "1.75", width: "narrow", enabled: true };
+    for (const group of ["direction", "size", "width"]) await press(popup, `input[name="${group}"][value="${mine[group]}"]`);
+    assert.deepEqual(await picked(popup), mine);
+    assert.deepEqual(await facts(), { asks: false, pressed: [], settings: true, place: true, mix: true, undo: false });
+    await press(popup, '[data-look="comfort"]');
+    assert.deepEqual(await picked(popup), { ...mine, theme: "page", size: "110", width: "page" });
+    assert.equal((await facts()).undo, true);
+    await press(popup, "#undo");
+    assert.deepEqual(await picked(popup), mine);
+    assert.equal((await facts()).undo, false);
+
+    await press(popup, '[data-look="original"]');
+    await press(popup, 'input[name="direction"][value="auto"]');
+    await loadPopup(popup, popupAddress);
+    assert.deepEqual(await picked(popup), { direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", enabled: true });
+    await front(page);
+  });
+
+  await step("where there is nothing Readela can read, the popup says so once the page has loaded, and what helps", async () => {
+    const card = () =>
+      popup.evaluate(() => {
+        const shown = (selector) => document.querySelector(selector).getClientRects().length > 0;
+        return {
+          title: document.querySelector("#card-title").textContent,
+          note: document.querySelector("#state-note").textContent,
+          warning: shown("#card-sign"),
+          reload: shown("#reload"),
+          sites: shown(".site"),
+          report: shown("#card-report"),
+          place: shown("#place"),
+        };
+      });
+    // A tab that has no Readela in it: here, the popup's own.
+    const own = await popup.evaluate(async () => (await (globalThis.browser ?? globalThis.chrome).tabs.getCurrent()).id);
+    await loadPopup(popup, `${popupUrl}?tab=${own}`);
+    await waitUntilShown(popup, "#card");
+    assert.deepEqual(await card(), { title: "Open a conversation to start", note: "Nothing to read here yet", warning: false, reload: true, sites: true, report: false, place: false });
+
+    // A conversation whose replies are not recognised any more.
+    await page.evaluate(() => {
+      for (const reply of document.querySelectorAll("[data-markdown-text-style]")) reply.removeAttribute("data-markdown-text-style");
+    });
+    await sleep(300);
+    await loadPopup(popup, popupAddress);
+    await waitUntilShown(popup, "#card");
+    assert.deepEqual(await card(), { title: "No replies found on this page", note: "Only partly working on this page", warning: true, reload: true, sites: false, report: true, place: false });
+    await page.evaluate(() => {
+      for (const block of document.querySelectorAll("#main [data-readela-top]")) block.remove();
+    });
+    await sleep(300);
+    await front(popup);
+    await loadPopup(popup, popupAddress);
+    await waitUntilShown(popup, "#card");
+    assert.equal((await card()).note, "Not working on this page");
+    await popup.screenshot({ path: path.join(results, `${name}-popup-no-replies.png`) });
+
+    // The button reloads the tab, and the popup follows what comes of it.
+    await press(popup, "#reload");
+    await waitForPageNote("Working on this page");
+    await waitUntilShown(popup, "#place-save");
+    assert.equal(await popup.$eval("#card", (element) => element.hidden), true);
+    await front(page);
+    await waitForMark(page, "#p-en-start", "rtl");
+  });
+
   await step("the popup is fully operable from the keyboard with a visible focus indicator", async () => {
     await front(ui);
+    await ui.setViewport({ width: 360, height: 640 });
     if (input) await loadPopup(popup, popupAddress);
-    if (input) await ui.waitForFunction(() => !document.querySelector("#place-save").disabled, { polling: 200 });
-    await ui.evaluate(() => document.body.focus());
+    await waitUntilShown(ui, "#place-save");
+    await ui.evaluate(() => {
+      document.activeElement?.blur();
+      getSelection().setPosition(document.body, 0);
+    });
     const visited = [];
     const focused = () =>
       ui.evaluate(() => {
         const element = document.activeElement;
         const style = getComputedStyle(element);
-        return { id: element.id || element.name, outline: `${style.outlineStyle} ${parseFloat(style.outlineWidth)}` };
+        return { id: element.id || element.name || element.dataset.look, outline: `${style.outlineStyle} ${parseFloat(style.outlineWidth)}` };
       });
-    // Help, then the reading settings in the order of their rows. Save place
-    // is reachable when the popup acts on a conversation; the two buttons that
-    // need a saved place are disabled and skipped. The publisher's link is last.
-    const order = [
-      "enabled", "help-summary", "theme", "direction", "font", "size", "spacing", ...(input ? ["place-save", "shortcut-set"] : []), "reset", "publisher",
-    ];
+    // In the order they stand: Help, the switch, the looks, the settings, the
+    // place. What is not shown is not reached.
+    const order = ["help-open", "enabled", "original", "comfort", "paper", "night", "adjust", "theme", "direction", "font", "size", "spacing", "width", "place-save"];
     for (const expected of order) {
       await ui.keyboard.press("Tab");
       visited.push(await focused());
+      assert.equal(visited.at(-1).id, expected);
     }
-    assert.deepEqual(visited.map((entry) => entry.id), order);
     for (const entry of visited) assert.equal(entry.outline, "solid 3", entry.id);
     // Focus is not trapped: it moves back as well as forward.
     await ui.keyboard.down("Shift");
@@ -2923,19 +3113,29 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal((await focused()).id, order.at(-2));
 
     // Operate every kind of control without the mouse.
+    const says = (text) => ui.waitForFunction((t) => document.querySelector("#state-note").textContent === t, { timeout: 12000 }, text);
     await ui.focus("#enabled");
     await ui.keyboard.press(" ");
-    await ui.waitForFunction(() => document.querySelector("#enabled-label").textContent === "Off");
+    await says("Off");
     await ui.keyboard.press(" ");
-    await ui.waitForFunction(() => document.querySelector("#enabled-label").textContent === "On");
+    await says("Working on this page");
     await ui.focus('input[name="direction"]:checked');
     await ui.keyboard.press("ArrowDown");
     await ui.waitForFunction(() => document.querySelector('input[name="direction"]:checked').value === "rtl");
     await ui.keyboard.press("ArrowUp");
     await ui.waitForFunction(() => document.querySelector('input[name="direction"]:checked').value === "auto");
-    await ui.focus("#reset");
+    await ui.focus('[data-look="comfort"]');
     await ui.keyboard.press("Enter");
-    await ui.waitForFunction(() => document.querySelector("#status").textContent !== "");
+    await ui.waitForFunction(() => document.querySelector('input[name="font"]:checked').value === "sans");
+    await ui.focus('[data-look="original"]');
+    await ui.keyboard.press("Enter");
+    await ui.waitForFunction(() => document.querySelector('input[name="font"]:checked').value === "page");
+    // Help takes the keyboard with it, and gives it back.
+    await ui.focus("#help-open");
+    await ui.keyboard.press("Enter");
+    assert.deepEqual(await focused(), { id: "help-close", outline: "solid 3" });
+    await ui.keyboard.press("Enter");
+    assert.equal((await focused()).id, "help-open");
     await front(page);
     await waitForMark(page, "#p-en-start", "rtl");
   });
@@ -3588,7 +3788,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await waitForMark(claude, "#c-nav-fa", "rtl");
     await waitForMark(claude, "#c-nav-en", "ltr");
 
-    await onClaude((p) => press(p, "#reset"));
+    await onClaude((p) => press(p, '[data-look="original"]'));
     await claude.waitForFunction(() => !document.documentElement.hasAttribute("data-readela-size"));
     await page.waitForFunction(() => !document.documentElement.hasAttribute("data-readela-size"));
   });
@@ -3625,7 +3825,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     const tab = await tabOf("Claude");
     assert.ok(Number.isInteger(tab));
     await loadPopup(popup, `${popupUrl}?tab=${tab}`);
-    await popup.waitForFunction(() => !document.querySelector("#place-save").disabled, { polling: 200 });
+    await waitUntilShown(popup, "#place-save");
     await select("c-quote-fa-p", claude);
     await placeButton("save", claude);
     await waitForPlace(claude, "c-quote-fa-p");
@@ -3653,7 +3853,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // Return from elsewhere lands it clear of that header.
     await scrollTo("end", claude, "#c-scroller");
     await placeButton("return", claude);
-    await waitForNote("Returned to your bookmark.");
+    await waitForNote("You are back at your place.");
     assert.equal(await inView("c-p-inline", claude, "#c-scroller"), true, "clear of the header");
     assert.equal(await claude.$eval("#c-row-this", (element) => element.hasAttribute("data-readela-saved")), true);
     assert.deepEqual(
@@ -3668,7 +3868,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.equal((await places(claude)).length, 1);
     await claude.evaluate(() => getSelection().removeAllRanges());
     await placeButton("clear", claude);
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     assert.deepEqual(await places(claude), []);
   });
 
@@ -3702,7 +3902,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       });
     const claudePopup = `${popupUrl}?tab=${await tabOf("Claude")}`;
     await loadPopup(popup, claudePopup);
-    await waitForState("Save place · 0 total");
+    await waitForState("Save my place · none");
     assert.deepEqual(await marked(), [], "nothing is bookmarked, nothing is marked");
     // The row of this conversation does not name it: /cowork/cse_… for /chat/….
     assert.deepEqual(
@@ -3718,7 +3918,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // Bookmark: the row appears, and the place names the row by a fingerprint.
     await select("c-quote-fa-p", claude);
     await placeButton("save", claude);
-    await waitForNote("Bookmark saved.");
+    await waitForNote("Place saved.");
     await rowsAre(["c-row-this"], "check 1");
     let [item] = (await storedMarks()).items;
     assert.match(item.r, /^[0-9a-f]{16}$/);
@@ -3774,9 +3974,9 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // Update: it stays, and the total stays.
     await select("c-p-inline", claude);
     await placeButton("save", claude);
-    await waitForNote("Bookmark updated.");
+    await waitForNote("Your place is now here.");
     await rowsAre(["c-row-this"], "check 2");
-    assert.equal(await state(), "Update · 1 total");
+    assert.equal(await state(), "Move here · 1 conversation");
     await claude.evaluate(() => getSelection().removeAllRanges());
 
     // The list renders its rows again, and a row is added: the bookmark is put back.
@@ -3795,32 +3995,32 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await claude.evaluate(() => history.pushState({}, "", "/chat/readela-fixture-9"));
     await shown("c-row-other");
     await loadPopup(popup, claudePopup);
-    await waitForState("Save place · 1 total");
+    await waitForState("Save my place · 1 conversation");
     await rowsAre(["c-row-this"], "check 4");
     await select("c-quote-fa-p", claude);
     await placeButton("save", claude);
-    await waitForNote("Bookmark saved.");
+    await waitForNote("Place saved.");
     await rowsAre(["c-row-other", "c-row-this"], "check 5");
-    assert.equal(await state(), "Update · 2 total");
+    assert.equal(await state(), "Move here · 2 conversations");
     await claude.evaluate(() => getSelection().removeAllRanges());
 
     // A conversation whose row does name it needs no fingerprint.
     await claude.evaluate(() => history.pushState({}, "", "/chat/readela-fixture-7"));
     await shown("c-row-plain");
     await loadPopup(popup, claudePopup);
-    await waitForState("Save place · 2 total");
+    await waitForState("Save my place · 2 conversations");
     await select("c-quote-fa-p", claude);
     await placeButton("save", claude);
-    await waitForNote("Bookmark saved.");
+    await waitForNote("Place saved.");
     await rowsAre(["c-row-other", "c-row-plain", "c-row-this"], "check 6");
     assert.equal("r" in (await storedMarks()).items.at(-1), false);
     await claude.evaluate(() => getSelection().removeAllRanges());
 
     // Removed there: its row loses the bookmark, the others keep theirs.
     await placeButton("clear", claude);
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await rowsAre(["c-row-other", "c-row-this"], "check 7");
-    assert.equal(await state(), "Save place · 2 total");
+    assert.equal(await state(), "Save my place · 2 conversations");
 
     // Back in the first conversation. Its place as an earlier build stored
     // it, without the row: the row is learned from the site's own mark on the
@@ -3828,7 +4028,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await claude.evaluate(() => history.pushState({}, "", "/chat/readela-fixture"));
     await shown("c-row-this");
     await loadPopup(popup, claudePopup);
-    await waitForState("Update · 2 total");
+    await waitForState("Move here · 2 conversations");
     const known = (await storedMarks()).items.find((entry) => entry.k === item.k).r;
     await popup.evaluate(async (key) => {
       const extension = globalThis.browser ?? globalThis.chrome;
@@ -3884,11 +4084,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
 
     // Remove: gone.
     await loadPopup(popup, claudePopup);
-    await waitForState("Update · 1 total");
+    await waitForState("Move here · 1 conversation");
     await placeButton("clear", claude);
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await rowsAre([], "check 15");
-    assert.equal(await state(), "Save place · 0 total");
+    assert.equal(await state(), "Save my place · none");
     assert.deepEqual((await storedMarks()).items, []);
   });
 
@@ -3910,7 +4110,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await claude.goto(LONG_FIXTURE_URL, { waitUntil: "load" });
     await claude.waitForFunction(() => document.querySelector("[data-readela-dir]") !== null, { polling: 200 });
     await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Claude")}`);
-    await popup.waitForFunction(() => !document.querySelector("#place-save").disabled, { polling: 200 });
+    await waitUntilShown(popup, "#place-save");
     // The conversation opened at its end; most of it is not in the document.
     const atEnd = await rows();
     assert.ok(atEnd.length < 12 && atEnd.includes(59) && !atEnd.includes(21), `rows ${atEnd}`);
@@ -3932,9 +4132,9 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       // Seen from here the same sentence is in view in another reply. It is not marked.
       assert.deepEqual(await places(claude), []);
       await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Claude")}`);
-      await waitForState("Update");
+      await waitForState("Move here");
       await placeButton("return", claude);
-      await waitForNote("Returned to your bookmark.", 20000);
+      await waitForNote("You are back at your place.", 20000);
       assert.deepEqual(await places(claude), ["l-same-21:exact"], `from ${from}`);
       assert.equal(await inView("l-same-21", claude, LONG), true, `from ${from}: the place is in view`);
       assert.equal(await claude.$eval("#l-same-21", (element) => element.hasAttribute("data-readela-flash")), true);
@@ -3953,10 +4153,10 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // The reader takes over with the wheel.
     await awayFromPlace(0);
     await placeButton("return", claude);
-    await waitForNote("Looking for your bookmark");
+    await waitForNote("Looking for your place");
     await claude.mouse.move(700, 300);
     await claude.mouse.wheel({ deltaY: 160 });
-    await waitForNote("Return stopped. Your bookmark is still saved.", 20000);
+    await waitForNote("Return stopped. Your place is still saved.", 20000);
     const where = await scrollTop(claude, LONG);
     await sleep(900);
     assert.equal(await scrollTop(claude, LONG), where, "nothing moves the conversation after the reader took over");
@@ -3965,9 +4165,9 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // The conversation changes under the search.
     await awayFromPlace(0);
     await placeButton("return", claude);
-    await waitForNote("Looking for your bookmark");
+    await waitForNote("Looking for your place");
     await claude.evaluate(() => history.pushState({}, "", "/chat/readela-another-conversation"));
-    await waitForNote("Return stopped. Your bookmark is still saved.", 20000);
+    await waitForNote("Return stopped. Your place is still saved.", 20000);
     assert.deepEqual(await places(claude), []);
     await claude.evaluate(() => history.pushState({}, "", "/chat/readela-long-fixture"));
     assert.equal((await storedMarks()).items.length, 1);
@@ -3975,9 +4175,9 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // Readela is turned off during the search.
     await awayFromPlace(0);
     await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Claude")}`);
-    await waitForState("Update");
+    await waitForState("Move here");
     await placeButton("return", claude);
-    await waitForNote("Looking for your bookmark");
+    await waitForNote("Looking for your place");
     await onClaude((p) => press(p, "#enabled"));
     await claude.waitForFunction(() => document.querySelector("[data-readela-dir], [data-readela-mark]") === null, { polling: 100 });
     const stopped = await scrollTop(claude, LONG);
@@ -3999,27 +4199,27 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       window.readelaNeverMount = 21;
     });
     await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Claude")}`);
-    await waitForState("Update");
+    await waitForState("Move here");
     const began = Date.now();
     await placeButton("return", claude);
-    await waitForNote("Your bookmark was not found. It is still saved.", 30000);
+    await waitForNote("Your place was not found. It is still saved.", 30000);
     const took = Date.now() - began;
     report.searchLimitMs = took;
     assert.ok(took < 34000, `the search ended after ${took} ms`);
     assert.deepEqual(await places(claude), [], "no other paragraph is marked");
     assert.equal(await scrollTop(claude, LONG), 0, "the conversation is back where the reader was");
     assert.equal((await storedMarks()).items.length, 1);
-    assert.deepEqual(await buttons(), { save: "Update", saveOff: false, returnOff: false, clearOff: false });
+    assert.deepEqual(await buttons(), { save: "Move here", saveOff: false, returnOff: false, clearOff: false });
 
     // When the response can be loaded again, the same place is found.
     await claude.evaluate(() => {
       window.readelaNeverMount = undefined;
     });
     await placeButton("return", claude);
-    await waitForNote("Returned to your bookmark.", 20000);
+    await waitForNote("You are back at your place.", 20000);
     assert.deepEqual(await places(claude), ["l-same-21:exact"]);
     await placeButton("clear", claude);
-    await waitForNote("Bookmark removed.");
+    await waitForNote("Place removed.");
     await loadPopup(popup, popupAddress);
   });
 
@@ -4027,141 +4227,72 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   // The popup itself
 
   await begin("popup");
-  await step("popup: reading comes first; a selected choice, the keyboard focus and the off state are told apart without an underline", async () => {
+  await step("popup: a selected choice, the keyboard focus and the off state are told apart, and not by colour alone", async () => {
     await front(ui);
     if (input) await loadPopup(popup, popupAddress);
-    await ui.setViewport({ width: 320, height: 640 });
-    const layout = await ui.evaluate(() => {
-      const text = (element) => element.textContent.trim().replace(/\s+/g, " ");
-      const link = document.querySelector("#publisher");
-      const reset = getComputedStyle(document.querySelector("#reset"));
-      // What a reader sees of an element: its words without what is kept for screen readers only.
-      const seen = (element) => {
-        const copy = element.cloneNode(true);
-        for (const hidden of copy.querySelectorAll(".hidden")) hidden.remove();
-        return text(copy);
-      };
-      // What a screen reader is given: its words without what is hidden from it.
-      const named = (element) => {
-        const copy = element.cloneNode(true);
-        for (const hidden of copy.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
-        return text(copy);
-      };
-      return {
-        order: [...document.querySelectorAll("main h1, #settings .group > legend, main h2, #reset, .about")].map(seen),
-        names: [...document.querySelectorAll("#settings .group > legend")].map(named),
-        direction: [...document.querySelectorAll('input[name="direction"]')].map((radio) => radio.value),
-        link: { text: text(link), href: link.href, target: link.target, rel: link.rel, tab: link.tabIndex },
-        linksInPopup: document.querySelectorAll("a").length,
-        reset: { border: `${reset.borderTopStyle} ${parseFloat(reset.borderTopWidth)}`, underline: reset.textDecorationLine },
-        scrolls: getComputedStyle(document.documentElement).overflowY,
-        icons: document.querySelectorAll("main img, main svg").length,
-        help: document.querySelector("#help").open,
-      };
-    });
-    assert.match(layout.order.at(-1), /^By Amir42 Version \d+\.\d+\.\d+$/);
-    assert.deepEqual(layout.order.slice(0, -1), [
-      "Readela", "Appearance", "Direction", "Font", "Text size", "Line spacing", "Bookmark", "Reset settings",
-    ]);
-    // The row a reader sees as Direction is Text direction to a screen reader.
-    assert.deepEqual(layout.names, ["Appearance", "Text direction", "Font", "Text size", "Line spacing"]);
-    assert.deepEqual(layout.direction, ["page", "auto", "rtl", "ltr"]);
-    assert.deepEqual(layout.link, { text: "Amir42", href: "https://amir42.com/", target: "_blank", rel: "noopener noreferrer", tab: 0 });
-    assert.equal(layout.linksInPopup, 1);
-    assert.deepEqual(layout.reset, { border: "none 0", underline: "underline" }, "Reset is a quiet button, told from words by its line");
-    assert.equal(layout.scrolls, "auto");
-    assert.deepEqual({ icons: layout.icons, help: layout.help }, { icons: 0, help: false }, "no icon in the popup, and Help is closed until it is opened");
+    await ui.setViewport({ width: 360, height: 640 });
+    await ui.$eval('input[name="size"][value="125"]', (element) => element.click());
 
     // Selection, on a choice that does not have the keyboard.
-    const segment = (selector) =>
+    const choice = (selector) =>
       ui.evaluate((s) => {
-        const input = document.querySelector(s);
-        const label = getComputedStyle(input.closest("label"));
-        const span = getComputedStyle(input.closest("label").querySelector("span"));
-        const ring = getComputedStyle(input);
+        const control = document.querySelector(s);
+        const label = getComputedStyle(control.closest("label"));
+        const ring = getComputedStyle(control);
         return {
           background: label.backgroundColor,
-          border: `${label.borderTopStyle} ${label.borderTopColor}`,
           weight: Number(label.fontWeight),
-          underline: span.textDecorationLine,
-          colour: span.color,
+          colour: label.color,
+          shadow: label.boxShadow,
           ring: `${ring.outlineStyle} ${parseFloat(ring.outlineWidth)}`,
-          ringColour: ring.outlineColor,
         };
       }, selector);
     await ui.evaluate(() => document.activeElement?.blur());
-    const selected = await segment('input[name="size"]:checked');
-    const plain = await segment('input[name="size"]:not(:checked)');
-    assert.equal(selected.underline, "none", "no underline on the selected choice");
+    const selected = await choice('input[name="size"]:checked');
+    const plain = await choice('input[name="size"]:not(:checked)');
     assert.notEqual(selected.background, plain.background, "selected: its own fill");
-    assert.notEqual(selected.border, plain.border, "selected: its own outline");
     assert.ok(selected.weight >= 600 && plain.weight <= 500, `selected: heavier text (${selected.weight} against ${plain.weight})`);
     assert.equal(selected.ring.split(" ")[0], "none", "selection alone shows no focus ring");
+    // Original, where it is chosen, is a quiet key with a line around it: a
+    // change of the page's looks is what takes a colour.
+    const original = await choice('input[name="theme"]:checked');
+    assert.notEqual(original.background, selected.background);
+    assert.notEqual(original.shadow, "none");
 
-    // Focus, reached with the keyboard: a ring of its own in another colour,
-    // on a choice that is selected as well. Selection looks the same with it.
-    await ui.focus("#help-summary");
-    await ui.keyboard.press("Tab");
-    assert.equal(await ui.evaluate(() => document.activeElement.name), "theme");
-    const focused = await segment('input[name="theme"]:checked');
-    assert.equal(focused.ring, "solid 3");
-    assert.notEqual(focused.ringColour, focused.border.split(" ").slice(1).join(" "), "the focus ring is not the selection outline");
-    assert.deepEqual(
-      { background: focused.background, border: focused.border, weight: focused.weight },
-      { background: selected.background, border: selected.border, weight: selected.weight },
-    );
+    // The look that is on has a ring around it and heavier words.
+    const look = (which) =>
+      ui.evaluate((name) => {
+        const button = document.querySelector(`[data-look="${name}"]`);
+        return { weight: Number(getComputedStyle(button).fontWeight), ring: getComputedStyle(button.querySelector(".swatch")).outlineStyle };
+      }, which);
+    await ui.$eval('[data-look="night"]', (element) => element.click());
+    assert.deepEqual([await look("night"), await look("paper")], [{ weight: 700, ring: "solid" }, { weight: 500, ring: "none" }]);
+
+    // Focus, reached with the keyboard: a ring, and selection looks the same with it.
+    const toTheme = async () => {
+      await ui.focus("#undo");
+      await ui.keyboard.press("Tab");
+      assert.equal(await ui.evaluate(() => document.activeElement.name), "theme");
+    };
+    await toTheme();
+    assert.equal((await choice('input[name="theme"]:checked')).ring, "solid 3");
     await ui.screenshot({ path: path.join(results, `${name}-popup-focus.png`) });
 
-    // Off: every choice is still readable and the selected one still marked.
+    // Off: the switch, a grey mark, and one plain sentence. Nothing else.
     await ui.$eval("#enabled", (element) => element.click());
-    await ui.waitForFunction(() => document.querySelector("#settings").disabled);
-    const off = await ui.evaluate(() => {
-      const behind = (element) => {
-        let background = "rgba(0, 0, 0, 0)";
-        for (let node = element; node && /rgba\(0, 0, 0, 0\)|transparent/.test(background); node = node.parentElement) {
-          background = getComputedStyle(node).backgroundColor;
-        }
-        return background;
-      };
-      const pair = (selector) => {
-        const element = document.querySelector(selector);
-        return { color: getComputedStyle(element).color, background: behind(element) };
-      };
-      const chosen = getComputedStyle(document.querySelector('input[name="size"]:checked').closest("label"));
-      return {
-        plain: pair('.segments label:not(:has(input:checked)) span'),
-        chosen: pair('.segments label:has(input:checked) span'),
-        button: pair("#place-save"),
+    await waitUntilShown(ui, "#off-note");
+    assert.deepEqual(
+      await ui.evaluate(() => ({
         note: document.querySelector("#state-note").textContent,
-        opacity: getComputedStyle(document.querySelector("#settings")).opacity,
-        chosenBorder: chosen.borderTopStyle,
-        chosenWeight: Number(chosen.fontWeight),
-      };
-    });
-    for (const key of ["plain", "chosen", "button"]) {
-      const ratio = contrast(rgb(off[key].color), rgb(off[key].background));
-      assert.ok(ratio >= 4.5, `off: ${key} contrast ${ratio.toFixed(2)}`);
-    }
-    assert.equal(off.opacity, "1", "the off state is not a faded copy");
-    assert.ok(off.chosenBorder !== "none" && off.chosenWeight >= 600, "off: the selected choice is still marked");
-    assert.match(off.note, /Readela is off\..*bookmarks are kept\./);
+        said: document.querySelector("#off-note").textContent,
+        shown: ["#settings", "#place", "#card"].filter((selector) => document.querySelector(selector).getClientRects().length > 0),
+      })),
+      { note: "Off", said: "The page is exactly as the site made it. Your look and your saved places are kept.", shown: [] },
+    );
     await ui.screenshot({ path: path.join(results, `${name}-popup-off.png`) });
     await ui.$eval("#enabled", (element) => element.click());
-    await ui.waitForFunction(() => !document.querySelector("#settings").disabled);
-
-    // A short window: the content scrolls, nothing is cut off.
-    await ui.setViewport({ width: 320, height: 360 });
-    const short = await ui.evaluate(() => {
-      const scrolling = document.scrollingElement;
-      scrolling.scrollTop = scrolling.scrollHeight;
-      const last = document.querySelector("#publisher").getBoundingClientRect();
-      const reached = last.bottom <= innerHeight && last.top >= 0;
-      const facts = { taller: scrolling.scrollHeight > innerHeight, reached, wide: scrolling.scrollWidth <= scrolling.clientWidth };
-      scrolling.scrollTop = 0;
-      return facts;
-    });
-    assert.deepEqual(short, { taller: true, reached: true, wide: true });
-    await ui.setViewport({ width: 320, height: 640 });
+    await waitUntilShown(ui, "#rows");
+    await ui.$eval('[data-look="original"]', (element) => element.click());
 
     if (input) {
       // Forced colours: selection is the system's highlight, and the focus
@@ -4170,17 +4301,13 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       await session.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: "active" }] });
       assert.equal(await ui.evaluate(() => matchMedia("(forced-colors: active)").matches), true);
       await ui.evaluate(() => document.activeElement?.blur());
-      const forcedSelected = await segment('input[name="size"]:checked');
-      const forcedPlain = await segment('input[name="size"]:not(:checked)');
+      const forcedSelected = await choice('input[name="size"]:checked');
+      const forcedPlain = await choice('input[name="size"]:not(:checked)');
       assert.notEqual(forcedSelected.background, forcedPlain.background, "forced colours: selected fill");
       assert.notEqual(forcedSelected.colour, forcedPlain.colour, "forced colours: selected text");
       assert.ok(contrast(rgb(forcedSelected.colour), rgb(forcedSelected.background)) >= 4.5, "forced colours: selected text contrast");
-      await ui.focus("#help-summary");
-      await ui.keyboard.press("Tab");
-      assert.equal(await ui.evaluate(() => document.activeElement.name), "theme");
-      const forcedFocus = await segment('input[name="theme"]:checked');
-      assert.equal(forcedFocus.ring, "solid 3", "forced colours: focus ring");
-      assert.notEqual(forcedFocus.ringColour, forcedFocus.background, "forced colours: the ring stands out from the selection");
+      await toTheme();
+      assert.equal((await choice('input[name="theme"]:checked')).ring, "solid 3", "forced colours: focus ring");
       await ui.screenshot({ path: path.join(results, `${name}-popup-forced-colours.png`) });
       await session.send("Emulation.setEmulatedMedia", { features: [] });
       await session.detach();
@@ -4193,28 +4320,22 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await front(page);
   });
 
-  await step("popup: as approved — five aligned rows and the bookmark, shown whole at its own size; it wears the chosen appearance; each message stands beside what it is about and the footer says nothing; Help opens; narrower, it wraps and nothing is cut off", async () => {
+  await step("popup: shown whole at its own size, closed, with Adjust open and in Help; it wears the chosen appearance, everything is readable and nothing is cut off, in little room too", async () => {
     await front(ui);
-    // A browser gives a popup at most 800 by 600. At a zoom of 125% that is
-    // 480 of the page's own pixels in height, and the popup still fits.
+    // A browser gives a popup at most 800 by 600.
     await ui.setViewport({ width: 800, height: 600 });
-    const before = await picked(ui);
-    const pick = async (choices) => {
-      for (const [group, value] of Object.entries(choices)) {
-        await ui.$eval(`input[name="${group}"][value="${value}"]`, (element) => element.click());
-      }
-      await ui.waitForFunction(
-        (wanted) => Object.entries(wanted).every(([group, value]) => document.querySelector(`input[name="${group}"]:checked`)?.value === value),
-        { polling: 100 },
-        choices,
-      );
+    if (input) await loadPopup(popup, popupAddress);
+    await waitUntilShown(ui, "#place-save");
+    const pick = (selector) => ui.$eval(selector, (element) => element.click());
+    const open = async (adjusted) => {
+      if ((await ui.$eval("#rows", (element) => element.hidden)) === adjusted) await pick("#adjust");
     };
     const measure = () =>
       ui.evaluate(() => {
-        const main = document.querySelector("main").getBoundingClientRect();
-        const box = (selector) => document.querySelector(selector).getBoundingClientRect();
-        const within = (selector) => box(selector).height > 0 && box(selector).top >= 0 && box(selector).bottom <= innerHeight;
-        const parts = [...document.querySelectorAll("main *")].filter((element) => !element.matches("input, .hidden, .hidden *") && element.getClientRects().length > 0);
+        const main = [...document.querySelectorAll("main")].find((element) => !element.hidden);
+        const edge = main.getBoundingClientRect();
+        const parts = [...main.querySelectorAll("*")].filter((element) => element.getClientRects().length > 0 && !element.matches("input, .sample, .sample *, svg *"));
+        const label = (element) => element.id || element.className || element.textContent.trim().slice(0, 20) || element.tagName;
         const luminance = (colour) => {
           const [r, g, b] = colour.match(/[\d.]+/g).slice(0, 3).map((value) => {
             const channel = Number(value) / 255;
@@ -4222,277 +4343,194 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
           });
           return 0.2126 * r + 0.7152 * g + 0.0722 * b;
         };
-        const contrast = (selector) => {
-          const element = document.querySelector(selector);
-          if (!element || element.getClientRects().length === 0 || element.textContent.trim() === "") return null;
+        const contrast = (element) => {
           let background = "rgba(0, 0, 0, 0)";
           for (let node = element; node && /rgba\(0, 0, 0, 0\)|transparent/.test(background); node = node.parentElement) background = getComputedStyle(node).backgroundColor;
           const [first, second] = [luminance(getComputedStyle(element).color), luminance(background)].sort((a, b) => b - a);
           return (first + 0.05) / (second + 0.05);
         };
-        const said = (selector) => {
-          const element = document.querySelector(selector);
-          const sign = getComputedStyle(element, "::before");
-          return { text: element.textContent, warning: element.dataset.kind === "warning", sign: element.getClientRects().length > 0 && sign.content !== "none" && parseFloat(sign.width) > 0 };
-        };
+        // Whatever shows words of its own, or a drawing in the colour of its words.
+        const words = parts.filter((element) => element.localName === "svg" ? !element.matches(".logo") : [...element.childNodes].some((node) => node.nodeType === 3 && node.data.trim() !== ""));
         return {
           width: Math.round(document.body.getBoundingClientRect().width),
-          height: Math.ceil(main.height),
+          height: Math.ceil(edge.height),
           scrolls: document.documentElement.scrollHeight > innerHeight,
           sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-          footerInView: within("#reset") && within("#publisher") && within("#version"),
-          // Wider than its own box, or reaching past the popup's edge: cut off, or over its neighbour.
-          cut: parts.filter((element) => getComputedStyle(element).display !== "inline" && element.scrollWidth > element.clientWidth + 1).map((element) => element.id || element.tagName),
-          outside: parts.filter((element) => element.getBoundingClientRect().right > main.right + 0.5 || element.getBoundingClientRect().left < main.left - 0.5).map((element) => element.id || element.tagName),
-          // A row: its name on one line at the start, its choices at the end, on one level.
-          rows: [...document.querySelectorAll(".group, .place-row")].map((row) => {
-            const name = row.querySelector("legend, h2").getBoundingClientRect();
-            const choices = row.querySelector(".segments, .actions").getBoundingClientRect();
-            // The choices of a row are one size, the selected one included: to within the fraction of a pixel a browser lays a grid out by.
-            const boxes = [...row.querySelectorAll(".segments label, .actions button")].map((choice) => choice.getBoundingClientRect());
-            const widths = boxes.map((box) => box.width);
-            const oneSize = Math.max(...widths) - Math.min(...widths) < 0.5 && boxes.every((box) => Math.round(box.height) === 32);
-            return name.height < 20 && choices.left >= name.right - 1 && Math.abs((name.top + name.bottom) / 2 - (choices.top + choices.bottom) / 2) < 6 && oneSize;
-          }),
-          // A choice or an action whose words stand on more lines than they have words: a word was broken.
-          broken: [...document.querySelectorAll(".segments label, .actions button")]
-            .filter((element) => {
-              const range = document.createRange();
-              range.selectNodeContents(element.querySelector("span") ?? element);
-              return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > element.textContent.trim().split(/\s+/).length;
-            })
-            .map((element) => element.textContent.trim()),
-          // The total of bookmarks: at the end of the line the bookmark's message begins, and no part of the shortcuts.
-          total: {
-            text: document.querySelector("#place-total").textContent,
-            name: document.querySelector("#place-total-name").textContent,
-            withMessage: Math.abs(box(".total").top - box("#place-note").top) < 3 && box(".total").left >= box("#place-note").right - 1,
-            apart: !document.querySelector("#shortcuts").contains(document.querySelector("#place-total")),
-          },
+          cut: parts.filter((element) => getComputedStyle(element).display !== "inline" && element.scrollWidth > element.clientWidth + 1).map(label),
+          outside: parts.filter((element) => element.getBoundingClientRect().right > edge.right + 0.5 || element.getBoundingClientRect().left < edge.left - 0.5).map(label),
+          faint: words.filter((element) => contrast(element) < 5).map((element) => `${label(element)} ${contrast(element).toFixed(2)}`),
           theme: document.documentElement.getAttribute("data-theme"),
           background: getComputedStyle(document.body).backgroundColor,
-          contrast: Object.fromEntries(
-            Object.entries({
-              name: "legend", note: "#state-note", help: "#help-summary", choice: ".segments label:not(:has(input:checked)) span", chosen: ".segments label:has(input:checked) span",
-              action: "#place-clear", primary: ".actions button.primary", said: "#place-note", status: "#status", total: ".total", shortcuts: "#shortcuts-title", keys: "#shortcut-state", way: "#shortcut-set", reset: "#reset", about: ".about",
-            })
-              .map(([key, selector]) => [key, contrast(selector)])
-              .filter(([, value]) => value !== null && value < 4.5),
-          ),
-          status: said("#status"),
-          place: said("#place-note"),
-          // Where each is said: about the settings between the rows and the bookmark, about the bookmark between its buttons and the footer.
-          statusPlace: box("#status").height === 0 || (box("#status").top >= box("#settings").bottom && box("#status").bottom <= box(".place").top),
-          placePlace: box("#place-note").top >= box(".actions").bottom && box("#place-note").bottom <= box("footer").top,
-          footer: [...document.querySelector("footer").children].map((child) => `${child.tagName.toLowerCase()}: ${child.textContent.trim().replace(/\s+/g, " ")}`),
-          footerLive: document.querySelectorAll("footer [role], footer [aria-live], footer .said").length,
-          afterFooter: document.querySelector("footer").nextElementSibling === null && document.querySelector("main").nextElementSibling?.tagName === "SCRIPT",
+          // A row of settings: its name at the start, its choices at the end on one level, in one line of a kind down the rows.
+          rows: [...main.querySelectorAll(".row")].filter((row) => row.getClientRects().length > 0).map((row) => {
+            const name = row.querySelector(".row-name").getBoundingClientRect();
+            const cells = row.querySelector(".cells").getBoundingClientRect();
+            return name.height < 20 && cells.left >= name.right - 1 && Math.abs((name.top + name.bottom) / 2 - (cells.top + cells.bottom) / 2) < 2 ? Math.round(cells.left) : "askew";
+          }),
         };
       });
     const whole = (facts, limit, what) => {
       assert.ok(facts.height <= limit, `${what}: ${facts.height} pixels tall`);
-      assert.deepEqual(
-        { scrolls: facts.scrolls, sideways: facts.sideways, footerInView: facts.footerInView, cut: facts.cut, outside: facts.outside, contrast: facts.contrast },
-        { scrolls: false, sideways: false, footerInView: true, cut: [], outside: [], contrast: {} },
-        what,
-      );
+      const { scrolls, sideways, cut, outside, faint } = facts;
+      assert.deepEqual({ scrolls, sideways, cut, outside, faint }, { scrolls: false, sideways: false, cut: [], outside: [], faint: [] }, what);
     };
-    const FOOTER = [/^button: Reset settings$/, /^p: By Amir42 Version \d+\.\d+\.\d+$/];
-    const footerOnly = (facts, what) => {
-      assert.equal(facts.footer.length, 2, what);
-      facts.footer.forEach((entry, index) => assert.match(entry, FOOTER[index], what));
-      assert.deepEqual({ live: facts.footerLive, last: facts.afterFooter }, { live: 0, last: true }, `${what}: nothing is said in the footer or under it`);
+    const views = async (what, background) => {
+      await open(false);
+      const closed = await measure();
+      assert.deepEqual({ width: closed.width, background: closed.background }, { width: 360, background }, what);
+      whole(closed, 360, `${what}, closed`);
+      await ui.screenshot({ path: path.join(results, `${name}-popup-${what}.png`) });
+      await open(true);
+      const adjusted = await measure();
+      whole(adjusted, 590, `${what}, Adjust open`);
+      assert.equal(adjusted.rows.length, 6);
+      assert.equal(new Set(adjusted.rows).size, 1, `${what}: ${adjusted.rows}`);
+      await ui.screenshot({ path: path.join(results, `${name}-popup-${what}-adjust.png`) });
+      await pick("#help-open");
+      whole(await measure(), 590, `${what}, Help`);
+      await ui.screenshot({ path: path.join(results, `${name}-popup-${what}-help.png`) });
+      await pick("#help-close");
     };
 
-    // Every choice made. The popup wears Paper, Night, or for Original the
-    // browser's own scheme, as soon as the choice is made.
-    const PALETTES = { paper: "rgb(251, 248, 242)", night: "rgb(31, 29, 26)" };
-    for (const [theme, background] of Object.entries(PALETTES)) {
-      await pick({ theme, font: "sans", size: "125", spacing: "1.75", direction: "auto" });
-      const facts = await measure();
-      assert.deepEqual({ width: facts.width, theme: facts.theme, background: facts.background }, { width: 360, theme, background }, theme);
-      whole(facts, 480, `${theme}, every choice made`);
-      assert.deepEqual(facts.rows, [true, true, true, true, true, true], `${theme}: six aligned rows, a selected choice the size of the others`);
-      assert.deepEqual(facts.broken, [], theme);
-      assert.match(facts.total.text, /^\d+ total$/);
-      assert.match(facts.total.name, /^\d+ bookmarked conversations in total$/);
-      assert.deepEqual({ withMessage: facts.total.withMessage, apart: facts.total.apart }, { withMessage: true, apart: true }, `${theme}: the total stands with the message`);
-      assert.deepEqual({ status: facts.status.text, statusPlace: facts.statusPlace, placePlace: facts.placePlace }, { status: "", statusPlace: true, placePlace: true }, theme);
-      footerOnly(facts, theme);
-      await ui.screenshot({ path: path.join(results, `${name}-popup-${theme}.png`) });
+    // The popup wears Paper, Night, or for the others the browser's own scheme.
+    const PALETTES = { paper: "rgb(251, 248, 242)", night: "rgb(26, 24, 22)" };
+    for (const [look, background] of Object.entries(PALETTES)) {
+      await pick(`[data-look="${look}"]`);
+      await views(look, background);
     }
-    await pick({ theme: "page" });
-    const original = await measure();
-    assert.equal(original.theme, null, "Original: no palette of Readela's");
-    whole(original, 480, "Original");
+    await pick('[data-look="comfort"]');
     if (input) {
-      // The browser's scheme decides, and only under Original.
-      for (const [scheme, background] of [["dark", "rgb(32, 33, 36)"], ["light", "rgb(255, 255, 255)"]]) {
+      for (const [scheme, background] of [["dark", "rgb(31, 34, 38)"], ["light", "rgb(255, 255, 255)"]]) {
         await ui.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
-        const facts = await measure();
-        assert.equal(facts.background, background, `Original in a ${scheme} browser`);
-        whole(facts, 480, `Original in a ${scheme} browser`);
-        await ui.screenshot({ path: path.join(results, `${name}-popup-original-${scheme}.png`) });
-        await pick({ theme: "night" });
-        assert.equal((await measure()).background, PALETTES.night, `Night in a ${scheme} browser`);
-        await pick({ theme: "paper" });
-        assert.equal((await measure()).background, PALETTES.paper, `Paper in a ${scheme} browser`);
-        await pick({ theme: "page" });
+        await views(`comfort-${scheme}`, background);
+        // Paper and Night are themselves whatever the browser is set to.
+        await pick('[data-look="night"]');
+        assert.equal((await measure()).background, PALETTES.night);
+        await pick('[data-look="paper"]');
+        assert.equal((await measure()).background, PALETTES.paper);
+        await pick('[data-look="comfort"]');
       }
       await ui.emulateMediaFeatures([]);
-    }
-
-    // What Reset did is said with the settings, not in the footer.
-    await pick({ theme: "paper", size: "125" });
-    await ui.$eval("#reset", (element) => element.click());
-    await ui.waitForFunction(() => document.querySelector("#status").textContent !== "", { polling: 100 });
-    const reset = await measure();
-    assert.deepEqual(reset.status, { text: "Settings reset. Bookmarks kept.", warning: false, sign: false });
-    assert.deepEqual({ statusPlace: reset.statusPlace, theme: reset.theme }, { statusPlace: true, theme: null }, "the popup is back in the browser's own scheme");
-    footerOnly(reset, "after Reset");
-    whole(reset, 510, "after Reset");
-    // An ordinary change that is stored says nothing, and clears what was said.
-    await pick({ theme: "paper" });
-    await ui.waitForFunction(() => document.querySelector("#status").textContent === "", { polling: 100 });
+    } else await views("comfort-light", "rgb(255, 255, 255)");
 
     // A change the browser does not store: said with the settings, as a
     // warning with a sign of its own, and not claimed as done.
-    await ui.evaluate(() => {
+    const warned = (selector) =>
+      ui.evaluate((s) => {
+        const element = document.querySelector(s);
+        const sign = getComputedStyle(element, "::before");
+        return { text: element.textContent, warning: element.dataset.kind === "warning", sign: sign.content !== "none" && parseFloat(sign.width) > 0 };
+      }, selector);
+    const refusal = await ui.evaluate(() => {
       const area = (globalThis.browser ?? globalThis.chrome).storage.local;
       globalThis.readelaSet = area.set;
       area.set = () => Promise.reject(new Error("refused"));
-    });
-    const refusal = await ui.evaluate(() => {
-      const area = (globalThis.browser ?? globalThis.chrome).storage.local;
       return area.set !== globalThis.readelaSet;
     });
     if (refusal) {
-      await ui.$eval('input[name="size"][value="140"]', (element) => element.click());
+      await pick('input[name="size"][value="140"]');
       await ui.waitForFunction(() => document.querySelector("#status").textContent !== "", { polling: 100 });
-      const failed = await measure();
-      assert.deepEqual(failed.status, { text: "Could not save your changes.", warning: true, sign: true });
-      assert.equal(failed.statusPlace, true);
-      footerOnly(failed, "after a change that was not stored");
-      assert.deepEqual(failed.contrast, {}, "the warning is readable");
+      assert.deepEqual(await warned("#status"), { text: "Could not save your changes.", warning: true, sign: true });
+      whole(await measure(), 600, "after a change that was not stored");
       await ui.screenshot({ path: path.join(results, `${name}-popup-not-stored.png`) });
       await ui.evaluate(() => {
         (globalThis.browser ?? globalThis.chrome).storage.local.set = globalThis.readelaSet;
       });
-      await pick({ size: "125" });
+      await pick('input[name="size"][value="125"]');
       await ui.waitForFunction(() => document.querySelector("#status").textContent === "", { polling: 100 });
       report.popupRefusedWrite = "a refused write of the settings was shown in the popup";
     } else {
       report.popupRefusedWrite = "not run: this browser does not let the test stand in for its storage";
     }
 
-    // The longest thing the bookmark can say, put there as words: no page is
-    // asked for it here. It stands under the buttons, and the footer stays in view.
+    // The longest thing said about a place, put there as words: no page is asked for it here.
+    await open(false);
     await ui.evaluate(() => {
       const note = document.querySelector("#place-note");
-      globalThis.readelaNote = [note.textContent, note.dataset.kind];
-      note.textContent = "All 1000 bookmarks are in use. Open a bookmarked conversation and remove its bookmark to save a new one.";
+      note.textContent = "All 1000 places are in use. Open a conversation that has one and remove it there first.";
       note.dataset.kind = "warning";
     });
-    const long = await measure();
-    assert.deepEqual({ sign: long.place.sign, placePlace: long.placePlace }, { sign: true, placePlace: true });
-    whole(long, 520, "with the longest message");
-    footerOnly(long, "with the longest message");
+    whole(await measure(), 400, "with the longest message");
     await ui.screenshot({ path: path.join(results, `${name}-popup-limit.png`) });
 
-    // Help: closed until it is opened; open, the popup is longer than the
-    // room and scrolls, and everything in it can still be reached.
-    await ui.$eval("#help-summary", (element) => element.click());
-    const help = await ui.evaluate(() => {
-      const scrolling = document.scrollingElement;
-      const facts = { open: document.querySelector("#help").open, paragraphs: document.querySelectorAll(".help-body p").length, taller: scrolling.scrollHeight > innerHeight };
-      facts.auto = /apply instantly/.test(document.querySelector("#state-note").textContent);
-      scrolling.scrollTop = scrolling.scrollHeight;
-      const last = document.querySelector("#publisher").getBoundingClientRect();
-      facts.reached = last.bottom <= innerHeight && last.top >= 0;
-      scrolling.scrollTop = 0;
-      return facts;
-    });
-    assert.deepEqual(help, { open: true, paragraphs: 7, taller: true, auto: true, reached: true });
-    // A popup that scrolls has a scrollbar, and the scrollbar takes its width
-    // from the content: 15 pixels in Chrome, a little more elsewhere. In that
-    // room the rows are as they were: every choice whole on one line, four
-    // in a row, each row's choices of one width.
-    for (const room of [345, 343]) {
-      await ui.setViewport({ width: room, height: 600 });
-      const beside = await measure();
-      assert.deepEqual(
-        { width: beside.width, broken: beside.broken, rows: beside.rows, sideways: beside.sideways, cut: beside.cut, outside: beside.outside },
-        { width: room, broken: [], rows: [true, true, true, true, true, true], sideways: false, cut: [], outside: [] },
-        `Help open, ${room} pixels beside a scrollbar`,
+    // In less room than it asks for: beside a scrollbar the rows are as they
+    // were; narrower, a name stands over its choices. Nothing is cut off,
+    // nothing scrolls sideways and the last thing in it can be reached.
+    await open(true);
+    for (const room of [345, 320]) {
+      await ui.setViewport({ width: room, height: 480 });
+      const { width, sideways, cut, outside } = await measure();
+      assert.deepEqual({ width, sideways, cut, outside }, { width: room, sideways: false, cut: [], outside: [] }, `in ${room} pixels`);
+      assert.equal(
+        await ui.evaluate(() => {
+          const scrolling = document.scrollingElement;
+          scrolling.scrollTop = scrolling.scrollHeight;
+          const last = document.querySelector("#place-save").getBoundingClientRect();
+          const reached = last.top >= 0 && last.bottom <= innerHeight;
+          scrolling.scrollTop = 0;
+          return reached;
+        }),
+        true,
+        `the end is reached in ${room} pixels`,
       );
     }
-    await ui.screenshot({ path: path.join(results, `${name}-popup-help-beside-scrollbar.png`) });
-    await ui.setViewport({ width: 800, height: 600 });
-    await ui.$eval("#help-summary", (element) => element.click());
-    assert.equal(await ui.$eval("#help", (element) => element.open), false);
 
-    // In less room than it asks for, the lines wrap; nothing is cut off and nothing scrolls sideways.
-    await ui.setViewport({ width: 320, height: 600 });
-    const narrow = await measure();
-    assert.deepEqual(
-      { width: narrow.width, sideways: narrow.sideways, cut: narrow.cut, outside: narrow.outside },
-      { width: 320, sideways: false, cut: [], outside: [] },
-      "in 320 pixels",
-    );
-
-    if (input) await loadPopup(popup, popupAddress);
-    else {
-      await ui.evaluate(() => {
-        const note = document.querySelector("#place-note");
-        [note.textContent] = globalThis.readelaNote;
-        if (globalThis.readelaNote[1]) note.dataset.kind = globalThis.readelaNote[1];
-        else delete note.dataset.kind;
-      });
-    }
-    await pick({ theme: before.theme, font: before.font, size: before.size, spacing: before.spacing, direction: before.direction });
-    await ui.setViewport({ width: 320, height: 640 });
+    await pick('[data-look="original"]');
+    await ui.setViewport({ width: 360, height: 640 });
     await front(page);
   });
+
+  if (input) {
+    await step("popup under a finger: everything to press is at least 44 pixels high, and the popup takes the width it is given", async () => {
+      await front(ui);
+      await ui.setViewport({ width: 412, height: 800, hasTouch: true, isMobile: true });
+      await loadPopup(popup, popupAddress);
+      await waitUntilShown(ui, "#place-save");
+      const facts = await ui.evaluate(() => {
+        const small = [...document.querySelectorAll("button, .cells, a")]
+          .filter((element) => element.getClientRects().length > 0)
+          .map((element) => [element.id || element.dataset.look || element.className, Math.round(element.getBoundingClientRect().height)])
+          .filter(([, height]) => height < 44);
+        return { coarse: matchMedia("(pointer: coarse)").matches, small, width: Math.round(document.body.getBoundingClientRect().width), sideways: document.documentElement.scrollWidth > innerWidth };
+      });
+      assert.deepEqual(facts, { coarse: true, small: [], width: 412, sideways: false });
+      await ui.screenshot({ path: path.join(results, `${name}-popup-touch.png`) });
+      await ui.setViewport({ width: 360, height: 640 });
+      await loadPopup(popup, popupAddress);
+      await front(page);
+    });
+  }
 
   // The popup as the browser itself opens it from the toolbar. Chrome lets
   // the extension ask for that; Firefox opens it for the reader's own click
   // only, so there the popup's files are judged as a page, above.
   if (name === "chrome") {
-    await step("the popup the browser opens from the toolbar is as wide as its content and shows it whole, with nothing to scroll", async () => {
+    await step("the popup the browser opens from the toolbar is as wide as its content and shows it whole, with nothing to scroll, whatever is open in it", async () => {
       await front(page);
       const worker = await (await browser.waitForTarget((target) => target.type() === "service_worker", { timeout: 10000 })).worker();
       assert.equal(await worker.evaluate(() => chrome.action.openPopup().then(() => "opened", (error) => error.message)), "opened");
       const target = await browser.waitForTarget((one) => one.type() === "page" && new URL(one.url()).pathname === "/popup/popup.html" && new URL(one.url()).search === "", { timeout: 10000 });
       const opened = await target.asPage();
-      await opened.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null && document.querySelector("#place-note").textContent !== "", { polling: 100 });
+      await waitUntilShown(opened, "#place-save");
       await settlePopupFont(opened);
-      await sleep(400);
-      const facts = await opened.evaluate(() => {
-        const footer = document.querySelector("#publisher").getBoundingClientRect();
-        return {
+      const room = () =>
+        opened.evaluate(() => ({
           room: innerWidth,
           content: Math.round(document.body.getBoundingClientRect().width),
           height: innerHeight,
           scrolls: document.documentElement.scrollHeight > innerHeight || document.documentElement.scrollWidth > innerWidth,
-          footerInView: footer.top >= 0 && footer.bottom <= innerHeight,
-        };
-      });
-      await opened.screenshot({ path: path.join(results, `${name}-popup-opened.png`) });
-      // With Help open it scrolls, and no word of a choice breaks for it.
-      await opened.$eval("#help-summary", (element) => element.click());
-      await sleep(400);
-      const helped = await opened.evaluate(() => ({
-        open: document.querySelector("#help").open,
-        scrolls: document.documentElement.scrollHeight > innerHeight,
-        tallest: Math.max(...[...document.querySelectorAll(".segments label")].map((choice) => Math.round(choice.getBoundingClientRect().height))),
-        fourInARow: [...document.querySelectorAll(".segments")].filter((row) => row.children.length === 4).every((row) => new Set([...row.children].map((choice) => Math.round(choice.getBoundingClientRect().top))).size === 1),
-      }));
+        }));
+      const heights = [];
+      for (const button of [null, "#adjust", "#help-open"]) {
+        if (button !== null) await opened.$eval(button, (element) => element.click());
+        await sleep(400);
+        const { height, ...facts } = await room();
+        assert.deepEqual(facts, { room: 360, content: 360, scrolls: false }, button ?? "as it opens");
+        heights.push(height);
+      }
       await opened.close().catch(() => {});
-      assert.deepEqual(helped, { open: true, scrolls: true, tallest: 32, fourInARow: true }, "Help open in the popup the browser opened");
-      // No strip beside the content for a scrollbar that is not there.
-      assert.deepEqual({ room: facts.room, content: facts.content, scrolls: facts.scrolls, footerInView: facts.footerInView }, { room: 360, content: 360, scrolls: false, footerInView: true });
-      assert.ok(facts.height <= 480, `the opened popup is ${facts.height} pixels tall`);
-      report.popupOpened = `${facts.room} by ${facts.height}, opened by the browser as a popup`;
+      assert.ok(heights[0] <= 360, `the opened popup is ${heights[0]} pixels tall`);
+      report.popupOpened = `360 by ${heights.join(", ")} (closed, Adjust, Help), opened by the browser as a popup`;
       await front(page);
     });
   } else {
@@ -4531,7 +4569,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       const store = (preferences) =>
         popup.evaluate(async (values) => {
           const extension = globalThis.browser ?? globalThis.chrome;
-          await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", ...values } });
+          await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", ...values } });
         }, preferences);
       assert.deepEqual((await storedMarks())?.items ?? [], [], "no bookmark is stored");
 
@@ -4615,7 +4653,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // A part that changes no setting leaves the defaults, which are not stored.
     if (stored["readela.preferences"] !== undefined) {
       assert.deepEqual(Object.keys(stored["readela.preferences"]).sort(), [
-        "direction", "enabled", "font", "size", "spacing", "theme", "version",
+        "direction", "enabled", "font", "size", "spacing", "theme", "version", "width",
       ]);
     }
     if (bookmarks) assert.deepEqual(stored["readela.marks"], { version: 2, items: [] });
@@ -4702,12 +4740,78 @@ async function runLive(name, browser, address, label) {
 // and removed after it. The place is saved in the first run and found in the
 // second, from what the browser itself kept in the extension's local storage.
 
+// A reader who installs Readela with a conversation already open: the page
+// Readela opens once, a look picked on it, and the open tab, which does not
+// run Readela until it is reloaded.
+async function checkInstall(name) {
+  let page = null;
+  const { browser, popupUrl, input, welcome } = await start(name, "light", undefined, async (fresh) => {
+    page = await openFixture(fresh, []);
+  });
+  try {
+    assert.ok(welcome !== null, "the first page opened by itself");
+    await welcome.waitForFunction(() => document.querySelector('[data-look="original"]')?.getAttribute("aria-pressed") === "true", { polling: 200 });
+    // Firefox's protocol neither sizes nor pictures a page of the extension
+    // that the browser opened.
+    if (input) await welcome.setViewport({ width: 1280, height: 800 });
+    await front(welcome);
+    if (input) await welcome.click('[data-look="night"]');
+    else await welcome.$eval('[data-look="night"]', (element) => element.click());
+    await welcome.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "night" && document.querySelector('[data-look="night"]').getAttribute("aria-pressed") === "true", { polling: 100 });
+    for (const [width, height] of input ? [[1280, 800], [390, 800]] : []) {
+      await welcome.setViewport({ width, height });
+      assert.equal(await welcome.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `nothing is cut off in ${width} pixels`);
+      await welcome.screenshot({ path: path.join(results, `${name}-welcome-${width}.png`), fullPage: true });
+    }
+    await welcome.close();
+    // Firefox starts Readela in the tabs that are open; Chrome does not.
+    const runs = name === "firefox";
+    if (runs) await waitForMark(page, "#p-en-start", "rtl");
+    else assert.equal(await page.evaluate(() => document.querySelector("[data-readela-dir]") === null), true, "the open tab does not run Readela yet");
+
+    const popup = await browser.newPage();
+    await popup.setViewport({ width: 360, height: 640 });
+    await loadPopup(popup, popupUrl, { adjust: false });
+    // The other tab: the only one beside the popup's own that has an address of a page.
+    const tabs = await popup.evaluate(async () => {
+      const { tabs } = globalThis.browser ?? globalThis.chrome;
+      const own = (await tabs.getCurrent()).id;
+      return (await tabs.query({})).map((tab) => tab.id).filter((id) => id !== own);
+    });
+    await popup.evaluate(() => (globalThis.browser ?? globalThis.chrome).storage.local.get("readela.preferences")).then((stored) =>
+      assert.equal(stored["readela.preferences"].theme, "night", "the look that was picked is stored"),
+    );
+    let reached = false;
+    for (const tab of tabs) {
+      await loadPopup(popup, `${popupUrl}?tab=${tab}`, { adjust: false });
+      if (!runs) {
+        await waitUntilShown(popup, "#card");
+        assert.equal(await popup.$eval("#card-title", (element) => element.textContent), "Open a conversation to start");
+        await popup.$eval("#reload", (element) => element.click());
+      }
+      reached = await popup
+        .waitForFunction(() => document.querySelector("#state-note").textContent === "Working on this page", { timeout: runs ? 3000 : 8000, polling: 200 })
+        .then(() => true, () => false);
+      if (reached) break;
+    }
+    assert.equal(reached, true, "the popup says that Readela works on the page");
+    await front(page);
+    await page.waitForFunction(() => document.documentElement.getAttribute("data-readela-theme") === "night");
+    await waitForMark(page, "#p-en-start", "rtl");
+    // Once only: nothing opens again.
+    assert.equal((await browser.pages()).some((entry) => entry.url().endsWith("/welcome/welcome.html")), false);
+  } finally {
+    await browser.close();
+  }
+}
+
 async function checkRestart(name) {
   const profile = mkdtempSync(path.join(os.tmpdir(), `readela-${name}-restart-`));
   let browser = null;
   const session = async () => {
     const started = await start(name, "light", profile);
     browser = started.browser;
+    await started.welcome?.close();
     const page = await openFixture(browser, []);
     await waitForMark(page, "#p-en-start", "rtl");
     const popup = await openPopup(browser, started.popupUrl);
@@ -4723,7 +4827,7 @@ async function checkRestart(name) {
       return null;
     });
     await loadPopup(popup, `${started.popupUrl}?tab=${tab}`);
-    await popup.waitForFunction(() => !document.querySelector("#place-save").disabled, { polling: 200 });
+    await waitUntilShown(popup, "#place-save");
     const click = async (button) => {
       await popup.$eval(`#place-${button}`, (element) => element.click());
       await front(page);
@@ -4747,7 +4851,7 @@ async function checkRestart(name) {
       getSelection().selectAllChildren(paragraph);
     });
     await first.click("save");
-    await first.note("Bookmark saved.");
+    await first.note("Place saved.");
     const saved = await first.stored();
     assert.equal(saved.items.length, 1);
     await browser.close();
@@ -4760,14 +4864,14 @@ async function checkRestart(name) {
       { timeout: 8000, polling: 200 },
     );
     await second.popup.waitForFunction(
-      () => document.querySelector("#place-save").textContent === "Update" && document.querySelector("#place-total").textContent === "1 total",
+      () => document.querySelector("#place-save-text").textContent === "Move here" && document.querySelector("#place-total").textContent === "1 conversation",
       { timeout: 15000, polling: 200 },
     );
     await second.page.$eval("#scroller", (element) => {
       element.scrollTop = 0;
     });
     await second.click("return");
-    await second.note("Returned to your bookmark.");
+    await second.note("You are back at your place.");
     const arrived = await second.page.evaluate(() => {
       const frame = document.querySelector("#scroller").getBoundingClientRect();
       const box = document.querySelector("#p-twin-again").getBoundingClientRect();
@@ -4775,7 +4879,7 @@ async function checkRestart(name) {
     });
     assert.equal(arrived, true, "the place is in view");
     await second.click("clear");
-    await second.note("Bookmark removed.");
+    await second.note("Place removed.");
   } finally {
     await browser?.close().catch(() => {});
     rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
@@ -4805,12 +4909,18 @@ async function runPart(name, part) {
     return report;
   }
 
+  if (part === "install") {
+    await alone("after install one page opens, once, and a look picked on it is used; a conversation that was open before says how to start, and one press starts it", () => checkInstall(name));
+    return report;
+  }
+
   // A launch for the dark theme, where it cannot be switched at runtime.
   const started = await start(name, part === "dark" ? "dark" : "light");
   if (started.unavailable) return { unavailable: started.unavailable, steps: [] };
-  const { browser, popupUrl, input } = started;
+  const { browser, popupUrl, input, welcome } = started;
   try {
     report.version = await browser.version();
+    await welcome?.close();
     report.headless = headless;
     if (part === "dark") {
       await alone("dark theme: popup contrast and 320px fit; Paper and Night at 10:1 on the reading surface only", async () => {
