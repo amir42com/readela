@@ -54,6 +54,7 @@ const LABEL = 36; // a label over a capture, with the space under it
 // that it fits the room whole.
 const SCALE = 1.5;
 const POPUP_SCALE = 1.3;
+const ADJUST_SCALE = 1.05;
 const POPUP_WIDTH = 360;
 
 function chromeExecutable() {
@@ -193,8 +194,13 @@ const capture = async (page, expected) => {
 };
 
 // The popup as it stands, whole, for the conversation in one tab.
-async function capturePopup(scheme, tab, expected) {
+async function capturePopup(scheme, tab, expected, { adjust = false } = {}) {
+  // With Adjust open the popup is taller; it is taken smaller, so that it fits
+  // the room whole as well.
+  const scale = adjust ? ADJUST_SCALE : POPUP_SCALE;
+  await popup.setViewport({ width: POPUP_WIDTH, height: 600, deviceScaleFactor: scale });
   await loadPopup(scheme, tab);
+  if (adjust) await popup.$eval("#adjust", (button) => button.click());
   await until(popup, () => document.querySelector("#state-note").textContent === "Working on this page");
   const state = await popup.evaluate(() => ({
     theme: document.documentElement.getAttribute("data-theme"),
@@ -327,8 +333,9 @@ async function save(name, buffer, size, about) {
 const whole = { width: Math.round(ROOM.width / SCALE), height: Math.round(ROOM.height / SCALE) };
 const half = { width: Math.round((ROOM.width - GAP) / 2 / SCALE), height: Math.round((ROOM.height - LABEL) / SCALE) };
 const beside = { width: Math.round((ROOM.width - GAP - POPUP_WIDTH * POPUP_SCALE) / SCALE), height: whole.height };
+const besideAdjust = { width: Math.round((ROOM.width - GAP - POPUP_WIDTH * ADJUST_SCALE) / SCALE), height: whole.height };
 const pixels = ({ width, height }) => ({ width: width * SCALE, height: height * SCALE });
-for (const size of [whole, half, beside]) assert.ok(Number.isInteger(size.width * SCALE) && Number.isInteger(size.height * SCALE), "a capture fills its place to the pixel");
+for (const size of [half, beside, besideAdjust]) assert.ok(Number.isInteger(size.width * SCALE) && Number.isInteger(size.height * SCALE), "a capture fills its place to the pixel");
 
 const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", spacing: "1.75" };
 
@@ -342,8 +349,8 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   await save(
     "01-comfortable-reading.png",
     await frame({
-      heading: "Comfortable reading on ChatGPT and Claude",
-      line: "Paper and Night colours, a clear font, larger text, text direction and a bookmark.",
+      heading: "Long answers, easy to read",
+      line: "One tap gives ChatGPT and Claude calm colours, a clear font and more space.",
       parts: [{ shot }, { shot: popupShot }],
     }),
     SCREENSHOT,
@@ -351,23 +358,23 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   );
 }
 
-// 2. The same reply as the page shows it and in Paper with Readela Sans.
+// 2. The same reply as the page shows it and in the Paper look.
 {
   const before = await show("typeface", { ...half, settings: { enabled: false } });
   const original = await capture(before.page, pixels(half));
   await before.page.close();
-  const settings = { theme: "paper", font: "sans", direction: "auto" };
+  const settings = READING;
   const after = await show("typeface", { ...half, settings });
   const reading = await capture(after.page, pixels(half));
   await after.page.close();
   await save(
-    "02-paper-and-readela-sans.png",
+    "02-before-and-after.png",
     await frame({
-      heading: "A warm page and a clear font",
-      line: "Left: the page as it is. Right: Paper with Readela Sans, for Latin, Persian and Arabic.",
+      heading: "The same answer, before and after",
+      line: "Left: the page as it is. Right: Paper, one of the four looks.",
       parts: [
-        { shot: original, label: "Original" },
-        { shot: reading, label: "Paper · Readela Sans", readela: true },
+        { shot: original, label: "Without Readela" },
+        { shot: reading, label: "Paper look", readela: true },
       ],
     }),
     SCREENSHOT,
@@ -375,31 +382,33 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   );
 }
 
-// 3. Night, on a page whose own theme is dark, in three languages.
+// 3. Night, on a page whose own theme is dark, in three languages, beside the
+// popup with every setting shown.
 {
   const settings = { ...READING, theme: "night" };
-  const { page, seen } = await show("night", { ...whole, scheme: "dark", settings });
+  const { page, seen } = await show("night", { ...besideAdjust, scheme: "dark", settings });
   assert.equal(seen.rtl, 2, "the Persian and the Arabic paragraph read right-to-left");
-  const shot = await capture(page, pixels(whole));
+  const shot = await capture(page, pixels(besideAdjust));
+  const { shot: popupShot, state } = await capturePopup("dark", await tabOfPage(), settings, { adjust: true });
   await page.close();
   await save(
-    "03-night.png",
+    "03-night-and-settings.png",
     await frame({
-      heading: "Night for reading after dark",
-      line: "Warm light text on a dark page. Your own messages and the site’s controls stay as they are.",
+      heading: "Night, and every detail your way",
+      line: "Set the text size, spacing, width, font and direction. Each one can go back to Original.",
       dark: true,
-      parts: [{ shot }],
+      parts: [{ shot }, { shot: popupShot }],
     }),
     SCREENSHOT,
-    { page: PAGES.night.url, scheme: "dark", settings, seen },
+    { page: PAGES.night.url, scheme: "dark", settings, seen, popup: state },
   );
 }
 
-// 4. Direction as the page gives it and as Auto gives it; nothing else differs.
+// 4. Direction as the page gives it, and as Auto gives it.
 {
   const kept = { theme: "paper", font: "sans" };
-  const before = await show("direction", { ...half, settings: { ...kept, direction: "page" } });
-  assert.equal(before.seen.marked, 0, "under Original no direction is given");
+  const before = await show("direction", { ...half, settings: { enabled: false } });
+  assert.equal(before.seen.marked, 0, "Off gives no direction");
   const original = await capture(before.page, pixels(half));
   await before.page.close();
   const after = await show("direction", { ...half, settings: { ...kept, direction: "auto" } });
@@ -410,15 +419,15 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   await save(
     "04-text-direction.png",
     await frame({
-      heading: "Every paragraph in its own direction",
-      line: "Persian and Arabic read right-to-left, English left-to-right; code and numbers stay in order.",
+      heading: "Right-to-left text, done right",
+      line: "Each paragraph reads in its own direction, even when languages mix.",
       parts: [
-        { shot: original, label: "Direction: Original" },
+        { shot: original, label: "Without Readela" },
         { shot: auto, label: "Direction: Auto", readela: true },
       ],
     }),
     SCREENSHOT,
-    { page: PAGES.direction.url, left: { settings: { ...kept, direction: "page" }, seen: before.seen }, right: { settings: { ...kept, direction: "auto" }, seen: after.seen } },
+    { page: PAGES.direction.url, left: { settings: { enabled: false }, seen: before.seen }, right: { settings: { ...kept, direction: "auto" }, seen: after.seen } },
   );
 }
 
@@ -435,18 +444,18 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   const tab = await savePlace(page, "dark");
   await until(page, () => document.querySelectorAll("[data-readela-saved]").length === 3);
   const seen = await facts(page);
-  assert.deepEqual({ saved: seen.saved, savedRows: seen.savedRows }, { saved: 1, savedRows: 3 }, "one place is marked and three rows have a bookmark");
+  assert.deepEqual({ saved: seen.saved, savedRows: seen.savedRows }, { saved: 1, savedRows: 3 }, "one place is marked and three rows have a ribbon");
   const shot = await capture(page, pixels(beside));
   const { shot: popupShot, state } = await capturePopup("dark", tab, settings);
   assert.deepEqual({ save: state.save, note: state.note, total: state.total }, { save: "Move here", note: "", total: "3 conversations" });
   const stored = await popup.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
-  assert.ok(!/Return brings|paragraph of|readela-listing/.test(stored), "what is stored holds no text and no address");
+  assert.ok(!/Save my place marks|paragraph of|readela-listing/.test(stored), "what is stored holds no text and no address");
   await page.close();
   await save(
-    "05-bookmark.png",
+    "05-my-place.png",
     await frame({
-      heading: "Save your place and return to it",
-      line: "One bookmark per conversation, kept on this device as fingerprints, never as your text.",
+      heading: "Stop now, carry on later",
+      line: "Save your place in a long answer and return to it with one tap.",
       dark: true,
       parts: [{ shot }, { shot: popupShot }],
     }),

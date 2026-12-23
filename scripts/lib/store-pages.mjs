@@ -38,7 +38,7 @@ const CHATGPT_STYLE = `
   .bar-title { font-size: 17px; font-weight: 600; color: #5d5d5d; }
   .bar button { border: 1px solid #0002; border-radius: 16px; padding: 3px 12px; background: none; color: inherit; font: inherit; font-size: 13px; }
   .thread { max-width: 720px; margin: 0 auto; padding: 4px 22px 16px; }
-  .unit { margin-bottom: 14px; }
+  .unit { margin-bottom: 26px; }
   .user-row { display: flex; justify-content: flex-end; }
   [data-user-message-bubble] { max-width: 86%; padding: 8px 16px; background: #f4f4f4; border-radius: 20px; }
   .whitespace-pre-wrap { white-space: pre-wrap; }
@@ -139,7 +139,7 @@ const CLAUDE_STYLE = `
   .chat-header-band { position: absolute; z-index: -1; inset: 0; background: #faf9f5; }
   [data-autoscroll-container] { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: 50px 22px 12px; }
   .transcript { max-width: 720px; margin: 0 auto; }
-  [data-testid="transcript-row"] { position: relative; display: flow-root; margin-bottom: 14px; }
+  [data-testid="transcript-row"] { position: relative; display: flow-root; margin-bottom: 26px; }
   .bubble { width: fit-content; margin: 0 0 0 auto; max-width: 86%; padding: 8px 14px; background: #f0eee6; border-radius: 12px; }
   .clip { overflow: hidden; }
   .whitespace-pre-wrap { white-space: pre-wrap; }
@@ -233,9 +233,9 @@ const typeface = chatgptPage({
   title: "Readela Sans",
   user: "What is Readela Sans?",
   reply: `
-                    <p dir="auto">Readela Sans pairs two open typefaces that come with the extension: <strong>Inter</strong> for Latin text, <strong>Vazirmatn</strong> for Persian and Arabic.</p>
-                    <p dir="auto">So «خواندن راحت‌تر» and «قراءة أكثر راحة» sit naturally inside an English sentence.</p>
-                    <p dir="auto">Code keeps its own font: <span data-markdown-copy="inline-code" dir="ltr">line-height: 1.75</span></p>`,
+                    <p dir="auto">Two open fonts: <strong>Inter</strong> for English, <strong>Vazirmatn</strong> for Persian and Arabic.</p>
+                    <p dir="auto">So «خواندن راحت‌تر» and «قراءة أكثر راحة» sit well in an English line.</p>
+                    <p dir="auto">Code keeps its own: <span data-markdown-copy="inline-code" dir="ltr">let x = 1</span></p>`,
 });
 
 // 3. Night, said in three languages.
@@ -243,9 +243,9 @@ const night = claudePage({
   title: "Night",
   user: "Describe Night in English, Persian and Arabic.",
   reply: `
-                    <p class="whitespace-normal break-words">Night shows responses as warm, light text on a dark page, so a long read in a dim room is easier on the eyes.</p>
-                    <p class="whitespace-normal break-words">حالت Night متن پاسخ‌ها را با رنگ روشن و گرم روی زمینهٔ تیره نشان می‌دهد تا خواندن طولانی در نور کم راحت‌تر باشد.</p>
-                    <p class="whitespace-normal break-words">يعرض وضع Night نصّ الردود بلون فاتح دافئ على خلفية داكنة، لتكون القراءة الطويلة في الضوء الخافت أكثر راحة.</p>`,
+                    <p class="whitespace-normal break-words">Night shows replies as warm, light text on a dark page.</p>
+                    <p class="whitespace-normal break-words">حالت Night متن پاسخ را روشن و گرم روی زمینه تیره نشان می‌دهد.</p>
+                    <p class="whitespace-normal break-words">يعرض وضع Night نصّ الردود بلون فاتح دافئ على خلفية داكنة.</p>`,
 });
 
 // 4. Direction: sentences that begin with a word in Latin letters, a list,
@@ -264,22 +264,22 @@ const direction = claudePage({
                     <p class="whitespace-normal break-words">English stays left-to-right, and so does code: <code>line-height: 1.75</code></p>`,
 });
 
-// 5. The bookmark. Three conversations of the list get one.
+// 5. The saved place. Three conversations of the list get one.
 const BOOKMARK_ROWS = [
   { path: "/c/readela-listing-comfort", title: "Easier reading" },
-  { path: "/c/readela-listing-bookmark", title: "Bookmark", shown: true },
+  { path: "/c/readela-listing-bookmark", title: "My place", shown: true },
   { path: "/c/readela-listing-typeface", title: "Readela Sans" },
   { path: "/c/readela-listing-notes", title: "Study notes" },
   { path: "/c/readela-listing-week", title: "Reading list" },
 ];
 const bookmark = chatgptPage({
-  title: "Bookmark",
+  title: "My place",
   rows: BOOKMARK_ROWS,
-  user: "How does Bookmark work?",
+  user: "How do I keep my place?",
   reply: `
-                    <p dir="auto">Save place marks the paragraph you are reading.</p>
-                    <p dir="auto" id="saved">Return brings you back to it later, after a restart of the browser too.</p>
-                    <p dir="auto">A small bookmark shows beside the conversation in the list.</p>`,
+                    <p dir="auto">Save my place marks the paragraph you are reading.</p>
+                    <p dir="auto" id="saved">Return to my place brings you back, even after a restart.</p>
+                    <p dir="auto">A small ribbon shows the conversation in the list.</p>`,
 });
 // Two more conversations of the list, opened only to bookmark them.
 const other = (title) =>
