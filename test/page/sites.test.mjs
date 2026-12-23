@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 
 import { BUNDLED_FONTS, FONT_LICENCES } from "../../src/core/index.js";
@@ -9,6 +9,10 @@ import { SITES, matchPatterns, siteFor } from "../../src/page/sites/index.js";
 const readJson = (file) => JSON.parse(readFileSync(new URL(`../../src/manifest/${file}`, import.meta.url), "utf8"));
 const manifest = readJson("base.json");
 const source = (file) => readFileSync(new URL(`../../src/${file}`, import.meta.url), "utf8");
+// Every file of the page integration but the adapters, a new one included.
+const PAGE_FILES = readdirSync(new URL("../../src/page/", import.meta.url))
+  .filter((name) => name.endsWith(".js"))
+  .map((name) => `page/${name}`);
 const fixture = (name) => readFileSync(new URL(`../e2e/fixtures/${name}`, import.meta.url), "utf8");
 
 test("every site adapter satisfies the site contract", () => {
@@ -149,7 +153,7 @@ test("three commands, with no key of their own, and a background component of on
   // does not write them at all.
   assert.match(source("content/main.js"), /store: askStore/);
   assert.ok(source("content/main.js").includes("askWriter(request).then("), "and waits for the writer's answer only so long");
-  for (const file of ["content/main.js", "page/reader.js", "ui/popup.js"]) {
+  for (const file of ["content/main.js", ...PAGE_FILES, "ui/popup.js"]) {
     assert.doesNotMatch(source(file), /changeMarks|createMarkWriter|storage\.local\.set\(\{ \[MARKS_KEY\]/, file);
   }
 });
@@ -157,12 +161,12 @@ test("three commands, with no key of their own, and a background component of on
 test("the page listens for no key to save with, and the popup records none", () => {
   // The only key event the page code names is among the kinds of input that
   // stop a search for a place; nothing is ever done on a particular key.
-  for (const file of ["page/reader.js", "content/main.js", "browser/messages.js", "browser/storage.js"]) {
+  for (const file of [...PAGE_FILES, "content/main.js", "browser/messages.js", "browser/storage.js"]) {
     const text = source(file);
     assert.doesNotMatch(text, /addEventListener\(\s*["'](keydown|keyup|keypress)/, file);
     assert.doesNotMatch(text, /\bevent\.(key|code)\b|\.(altKey|shiftKey|ctrlKey|metaKey)\b/, file);
   }
-  assert.match(source("page/reader.js"), /const TAKEOVER = \["wheel", "touchstart", "pointerdown", "keydown"\];/);
+  assert.match(source("page/search.js"), /const TAKEOVER = \["wheel", "touchstart", "pointerdown", "keydown"\];/);
   // The popup shows the key the browser holds and opens the browser's own
   // settings; it has no field or listener that takes one.
   const popup = source("ui/popup.js") + source("ui/popup.html") + source("browser/shortcut.js");
@@ -173,7 +177,7 @@ test("the page listens for no key to save with, and the popup records none", () 
 test("the page code creates no element and writes no markup", () => {
   // Readela's footprint in a page is attributes and custom properties. A
   // control of its own inside a site's interface would be an element.
-  for (const file of ["page/reader.js", "page/style.js", "content/main.js", "page/sites/chatgpt.js", "page/sites/claude.js"]) {
+  for (const file of [...PAGE_FILES, "content/main.js", "page/sites/chatgpt.js", "page/sites/claude.js"]) {
     assert.doesNotMatch(
       source(file),
       /createElement|createTextNode|attachShadow|innerHTML|outerHTML|insertAdjacent|\.append\(|\.prepend\(|\.appendChild\(|\.insertBefore\(|document\.write/,
