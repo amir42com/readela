@@ -70,9 +70,9 @@ the extension.
   it never removes a bookmark by itself. A
   bookmark does not contain the
   text of the paragraph, the title or the address of the conversation. It contains
-  short one-way fingerprints — of the conversation's identifier, of the
+  short one-way fingerprints (of the conversation's identifier, of the
   message the paragraph is in, of the paragraph and of the paragraphs before
-  and after it — and a few small numbers: the kind of paragraph, its position
+  and after it) and a few small numbers: the kind of paragraph, its position
   in the message, the message's row number where the site gives one, and
   roughly how far along the conversation it is. A fingerprint cannot be turned
   back into text, though someone who can already read the extension's storage
@@ -155,4 +155,4 @@ is visible in the repository history.
 
 Questions about privacy or this extension: **hello@amir42.com**.
 Source code and issue tracker: <https://github.com/amir42com/readela>.
-Publisher: Amir42 — <https://amir42.com>.
+Publisher: Amir42, <https://amir42.com>.

@@ -1,6 +1,6 @@
 # Readela
 
-**Readela by Amir42** — a small reading-comfort extension that makes long and
+**Readela by Amir42** is a small reading-comfort extension that makes long and
 multilingual text easier to read within the original page. It supports ChatGPT
 (`chatgpt.com`) and Claude (`claude.ai`), in Chrome and Firefox, and from
 version 0.4.0 in Firefox for Android (version 142 or newer), on the mobile web
@@ -165,7 +165,7 @@ dist/chrome/                              dist/packages/readela-0.5.0-chrome.zip
 dist/firefox/                             dist/packages/readela-0.5.0-firefox.zip
 ```
 
-### Chrome — load unpacked (development install)
+### Chrome: load unpacked (development install)
 
 1. Open `chrome://extensions`.
 2. Turn on **Developer mode**.
@@ -176,7 +176,7 @@ received only that. This is not a Chrome Web Store installation. If the store
 version of Readela is installed in the same profile, turn it off on that page
 while the unpacked one is on: two copies would both mark the same page.
 
-### Firefox — temporary add-on (development install)
+### Firefox: temporary add-on (development install)
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Choose **Load Temporary Add-on…**.
