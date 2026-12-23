@@ -77,7 +77,7 @@ if (!executablePath) throw new Error("no Chrome executable found (set READELA_CH
 mkdirSync(output, { recursive: true });
 mkdirSync(checks, { recursive: true });
 
-const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless: true, pipe: true, enableExtensions: true });
+const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless: true, pipe: true, enableExtensions: true, protocolTimeout: 30_000 });
 const id = await browser.installExtension(extensionPath);
 const popupUrl = `chrome-extension://${id}/popup/popup.html`;
 const served = Object.fromEntries(Object.values(PAGES).map(({ url, html }) => [url, html]));
@@ -207,6 +207,8 @@ async function capturePopup(scheme, tab, expected) {
   }));
   for (const [name, value] of Object.entries(expected)) assert.equal(state.chosen[name], value, `the popup shows ${name} as stored`);
   assert.equal(state.scrolls, false, "the popup is shown whole");
+  // A tab that is not in front may never paint a picture of itself.
+  await popup.bringToFront();
   const shot = Buffer.from(await popup.screenshot({ type: "png", clip: { x: 0, y: 0, width: POPUP_WIDTH, height: state.height } }));
   return { shot, state, size: png(shot) };
 }

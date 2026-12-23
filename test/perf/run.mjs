@@ -810,7 +810,7 @@ async function work() {
   const repeat = Number(option("--repeat", 3));
   const cases = [];
   for (const site of sites) {
-    for (const state of ["baseline", "off", "default", "night+sans"]) cases.push({ site, state, name: state });
+    for (const state of ["baseline", "off", "default", "night+sans", "wide"]) cases.push({ site, state, name: state });
     cases.push({ site, state: "night+sans", name: "night+sans+1000", marks: 999, bookmarked: true });
   }
   const WORKLOADS = {
