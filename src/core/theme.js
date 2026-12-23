@@ -19,7 +19,7 @@
  *                the surface, the ground tinted away from the surface
  * head           background of table header cells
  * selection      background of selected text; selectionText is its text
- * mark           the bar of the saved place; markTint is the saved block's background
+ * mark           the ribbon of the saved place; markTint is the saved block's background
  */
 export const THEMES = Object.freeze({
   paper: Object.freeze({
@@ -36,7 +36,7 @@ export const THEMES = Object.freeze({
     selection: "#F0D49A",
     selectionText: "#24201B",
     mark: "#B24A14",
-    markTint: "#F7DFC4",
+    markTint: "#F8E7D2",
   }),
   night: Object.freeze({
     surface: "#24211E",
@@ -52,16 +52,16 @@ export const THEMES = Object.freeze({
     selection: "#54401E",
     selectionText: "#F6EFE2",
     mark: "#F2914A",
-    markTint: "#392C20",
+    markTint: "#33291F",
   }),
 });
 
 /**
- * The saved place where Readela controls no surface. The bar is a mid-tone
+ * The saved place where Readela controls no surface. The sign is a mid-tone
  * that stays at least 3:1 against light and dark pages alike; the tint is
  * translucent so the text of the page keeps its contrast.
  */
-export const PAGE_MARK = Object.freeze({ mark: "#D9642B", markTint: "rgba(217, 100, 43, 0.16)" });
+export const PAGE_MARK = Object.freeze({ mark: "#D9642B", markTint: "rgba(217, 100, 43, 0.12)" });
 
 /** Relative luminance of a `#RRGGBB` colour (WCAG 2). */
 export function relativeLuminance(colour) {

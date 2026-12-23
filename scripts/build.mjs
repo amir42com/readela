@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 import { BUNDLED_FONTS, FONT_LICENCES } from "../src/core/index.js";
-import { buildCss } from "../src/page/style.js";
+import { buildCss, fontFaces } from "../src/page/style.js";
 import { createZip } from "./lib/zip.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,7 +37,6 @@ const FONT_URLS = {
 async function buildFor(browser) {
   const output = path.join(dist, browser);
   rmSync(output, { recursive: true, force: true });
-  mkdirSync(path.join(output, "popup"), { recursive: true });
 
   // One classic script per entry: content scripts cannot be ES modules, and
   // the background component is one plain file in both browsers.
@@ -47,6 +46,7 @@ async function buildFor(browser) {
       content: path.join(source, "content", "main.js"),
       background: path.join(source, "background", "main.js"),
       "popup/popup": path.join(source, "ui", "popup.js"),
+      "welcome/welcome": path.join(source, "ui", "welcome.js"),
     },
     outdir: output,
     bundle: true,
@@ -58,8 +58,14 @@ async function buildFor(browser) {
   });
 
   writeFileSync(path.join(output, "content.css"), buildCss({ fontUrl: FONT_URLS[browser] }));
-  cpSync(path.join(source, "ui", "popup.html"), path.join(output, "popup", "popup.html"));
-  cpSync(path.join(source, "ui", "popup.css"), path.join(output, "popup", "popup.css"));
+  // The extension's own pages: the packaged fonts and what the pages share
+  // stand before each page's own styles, in one file.
+  const text = (file) => readFileSync(path.join(source, "ui", file), "utf8");
+  const shared = `${fontFaces((file) => `../${file}`).join("\n")}\n\n${text("shared.css")}\n`;
+  for (const name of ["popup", "welcome"]) {
+    cpSync(path.join(source, "ui", `${name}.html`), path.join(output, name, `${name}.html`));
+    writeFileSync(path.join(output, name, `${name}.css`), shared + text(`${name}.css`));
+  }
   cpSync(path.join(source, "icons"), path.join(output, "icons"), { recursive: true });
   // The packaged fonts with their licences; the notes about them stay in the source.
   mkdirSync(path.join(output, "fonts"));
@@ -97,7 +103,7 @@ function packageFor(browser, directory) {
 // What a page has to read before Readela can work, and what the popup has to.
 // Past a limit the build fails: raise it knowingly, with the reason in the
 // commit, or make the file smaller.
-const SIZE_LIMITS = { "content.js": 100_000, "content.css": 20_000, "background.js": 15_000, "popup/popup.js": 35_000 };
+const SIZE_LIMITS = { "content.js": 100_000, "content.css": 20_000, "background.js": 15_000, "popup/popup.js": 35_000, "welcome/welcome.js": 25_000 };
 
 function checkSizes(directory) {
   for (const [file, limit] of Object.entries(SIZE_LIMITS)) {

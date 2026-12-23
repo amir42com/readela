@@ -1,102 +1,118 @@
-// Popup controls. Settings are read from and written to the shared
-// preferences; the page reacts to the stored change. A bookmark belongs to
-// the conversation in the active tab, so those three buttons ask that page.
+// The popup: a look in one tap, every setting under Adjust, and the place in
+// this conversation. Settings are read from and written to the shared
+// preferences; the page reacts to the stored change. A place belongs to the
+// conversation in the active tab, so its buttons ask that page.
 //
-// Each thing the popup has to say is said beside what it is about: about the
-// bookmark under the bookmark's buttons, about the settings under the
-// settings. The footer says nothing.
+// The line under the name says what Readela is doing on this page. Where it
+// is doing nothing, a plain message says why and what helps.
 
 import { api } from "../browser/api.js";
-import { askPage } from "../browser/messages.js";
+import { askPage, reloadPage } from "../browser/messages.js";
 import { assignedShortcuts, openShortcutSettings } from "../browser/shortcut.js";
-import { loadPreferences, savePreferences, watchMarks } from "../browser/storage.js";
-import { MARK_LIMIT, resetPreferences } from "../core/index.js";
+import { hasPreferences, loadPreferences, savePreferences, watchMarks } from "../browser/storage.js";
+import { LOOKS, MARK_LIMIT } from "../core/index.js";
+import { lookButtons, showLook } from "./looks.js";
 
-const GROUPS = ["theme", "direction", "font", "size", "spacing"];
+const GROUPS = ["theme", "direction", "font", "size", "spacing", "width"];
+// The rows whose choice is written out in its cell need no second name of it.
+const NAMED_ROWS = ["direction", "size", "spacing", "width"];
 
-// Under the name: what holds for every setting, or that Readela is off.
+// What Readela is doing on the page, by what the page answers.
 const STATE_NOTES = {
-  on: ["Settings apply instantly.", "Original keeps the site’s setting."],
-  off: ["Readela is off. Settings and bookmarks are kept."],
+  asking: "",
+  off: "Off",
+  ready: "Working on this page",
+  waiting: "Looking for replies…",
+  reloading: "Reloading the tab…",
+  elsewhere: "Nothing to read here yet",
+  unavailable: "Nothing to read here yet",
+  part: "Only partly working on this page",
+  unread: "Not working on this page",
 };
 
-// What holds for the conversation in the tab, said under the buttons until an
-// action has something of its own to say.
-const PLACE_NOTES = {
-  unavailable: "Open a ChatGPT or Claude conversation to use bookmarks.",
-  nowhere: "Open a conversation to use bookmarks.",
-  off: "Turn Readela on to use bookmarks.",
-  none: "Save your place in this conversation.",
-  saved: "A bookmark is saved in this conversation.",
+const CARDS = {
+  unavailable: {
+    title: "Open a conversation to start",
+    text: "Readela works in ChatGPT and Claude. Already in a conversation? Reload the tab once.",
+  },
+  // The tab was reloaded and still does not answer.
+  stillUnavailable: {
+    title: "Open a conversation to start",
+    text: "There is nothing Readela can read in this tab. It works in ChatGPT and Claude.",
+  },
+  unread: {
+    title: "No replies found on this page",
+    text: "Readela has changed nothing here. If a reload does not help, the site has probably changed and Readela needs an update.",
+    warning: true,
+  },
+  part: {
+    title: "No replies found on this page",
+    text: "Readela can set only some of the text here. If a reload does not help, the site has probably changed and Readela needs an update.",
+    warning: true,
+  },
 };
+
+// A page that is still loading is asked again this often, for this long.
+const ASK_AGAIN_MS = 400;
+const LOADING_MS = 6000;
+const RELOADING_MS = 15000;
 
 // What an action did. Each is said only when the page reports it as true. A
 // save that failed may still have been written before its answer was lost,
 // so it is not said that nothing changed.
 const PLACE_RESULTS = {
   set: {
-    saved: "Bookmark saved.",
-    nothing: "No response paragraph is in view. Scroll to one or select text in one.",
-    ambiguous: "This paragraph matches another one. Choose a different paragraph.",
-    failed: "Could not confirm the bookmark was saved.",
-    full: `All ${MARK_LIMIT} bookmarks are in use. Open a bookmarked conversation and remove its bookmark to save a new one.`,
+    saved: "Place saved. It has the same mark on the page.",
+    nothing: "No reply is in view. Scroll to one, or select text in one.",
+    ambiguous: "This paragraph looks the same as another one. Choose a different paragraph.",
+    failed: "Could not confirm that your place was saved.",
+    full: `All ${MARK_LIMIT} places are in use. Open a conversation that has one and remove it there first.`,
   },
   go: {
-    arrived: "Returned to your bookmark.",
-    approximate: "Returned near your bookmark. The paragraph has changed.",
-    unresolved: "Your bookmark was not found. It is still saved.",
-    stopped: "Return stopped. Your bookmark is still saved.",
-    failed: "Return did not finish. Your bookmark is still saved.",
+    arrived: "You are back at your place.",
+    approximate: "You are near your place. That paragraph has changed.",
+    unresolved: "Your place was not found. It is still saved.",
+    stopped: "Return stopped. Your place is still saved.",
+    failed: "Return did not finish. Your place is still saved.",
   },
   clear: {
-    none: "Bookmark removed.",
+    none: "Place removed.",
     // Which of the two is true is known only from what is saved afterwards.
-    failed: { saved: "Could not remove the bookmark. It is still saved.", other: "Could not confirm the bookmark was removed." },
+    failed: { saved: "Could not remove your place. It is still saved.", other: "Could not confirm that your place was removed." },
   },
 };
+const PLACE_MOVED = "Your place is now here.";
 
 // The results that mean the action did not do what was asked. They are shown
 // as warnings: a sign before the words, and a colour of their own.
 const NOT_DONE = { set: ["nothing", "ambiguous", "failed", "full"], go: ["unresolved", "failed"], clear: ["failed"] };
 
-const BUSY_NOTES = { go: "Looking for your bookmark…" };
-
-const SETTINGS_NOTES = {
-  reset: "Settings reset. Bookmarks kept.",
-  failed: "Could not save your changes.",
-};
-
+const BUSY_NOTES = { go: "Looking for your place…" };
+const SETTINGS_FAILED = "Could not save your changes.";
 const SHORTCUT_NOTE = "Open your browser’s extension shortcut settings to set or change shortcuts.";
 
 const root = document.documentElement;
-const enabled = /** @type {HTMLInputElement} */ (document.getElementById("enabled"));
-const enabledLabel = document.getElementById("enabled-label");
-const stateNote = document.getElementById("state-note");
-const settings = /** @type {HTMLFieldSetElement} */ (document.getElementById("settings"));
-const status = document.getElementById("status");
-const placeNote = document.getElementById("place-note");
-const placeTotal = document.getElementById("place-total");
-const placeTotalName = document.getElementById("place-total-name");
-const shortcuts = document.getElementById("shortcuts");
-const shortcutState = document.getElementById("shortcut-state");
-const shortcutSet = document.getElementById("shortcut-set");
-const shortcutList = document.getElementById("shortcut-list");
-const shortcutHelp = document.getElementById("help-shortcuts");
+/** @returns {any} */
+const $ = (id) => document.getElementById(id);
+const enabled = /** @type {HTMLInputElement} */ ($("enabled"));
 const placeButtons = {
-  set: /** @type {HTMLButtonElement} */ (document.getElementById("place-save")),
-  go: /** @type {HTMLButtonElement} */ (document.getElementById("place-return")),
-  clear: /** @type {HTMLButtonElement} */ (document.getElementById("place-clear")),
+  set: /** @type {HTMLButtonElement} */ ($("place-save")),
+  go: /** @type {HTMLButtonElement} */ ($("place-return")),
+  clear: /** @type {HTMLButtonElement} */ ($("place-clear")),
 };
 const radios = Object.fromEntries(
   GROUPS.map((name) => [name, [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll(`input[name="${name}"]`))]]),
 );
 
 let preferences;
-let place = "unavailable";
-let total = null; // conversations with a bookmark, on every supported site, from what is stored
-// What the last bookmark action has to say, until another replaces it; null
-// while there is only what holds for the conversation to say.
-let said = null;
+let first = false; // nothing was ever chosen when the popup opened
+let untouched = true; // ... and nothing has been since
+let page = "asking"; // what the page answers; see STATE_NOTES
+let reloaded = false;
+let place = "none"; // whether this conversation has a place, or why there can be none
+let total = null; // conversations with a place, on every supported site, from what is stored
+let said = null; // what the last action on the place has to say
+let before = null; // the reader's own mix that a look replaced
 
 // Requests to the page are answered one at a time and in the order they were
 // made, so a slow first report can never overwrite the result of a later action.
@@ -107,6 +123,7 @@ const ask = (request) => {
   asked = answer.catch(() => {});
   return answer;
 };
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // One line of words in its place, as plain words or as a warning.
 function say(element, text, warning = false) {
@@ -116,65 +133,71 @@ function say(element, text, warning = false) {
 }
 
 function render() {
-  // The popup wears the appearance that is chosen: Paper, Night, or for
-  // Original whatever the browser itself is set to. Off does not change it.
-  if (preferences.theme === "page") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", preferences.theme);
-
-  enabled.checked = preferences.enabled;
-  enabledLabel.textContent = preferences.enabled ? "On" : "Off";
-  stateNote.replaceChildren(
-    ...STATE_NOTES[preferences.enabled ? "on" : "off"].flatMap((line, index) => {
-      const part = document.createElement("span");
-      part.textContent = line;
-      return index === 0 ? [part] : [" ", part];
-    }),
-  );
-  settings.disabled = !preferences.enabled;
+  const on = preferences.enabled;
+  const look = showLook(preferences);
+  root.toggleAttribute("data-off", !on);
+  enabled.checked = on;
+  $("off-note").hidden = on;
+  $("settings").hidden = !on;
+  $("first-title").hidden = !first;
+  $("mix").hidden = look !== null;
+  $("undo").hidden = before === null;
   for (const name of GROUPS) {
-    for (const radio of radios[name]) radio.checked = radio.value === preferences[name];
+    for (const radio of radios[name]) {
+      radio.checked = radio.value === preferences[name];
+      if (radio.checked && NAMED_ROWS.includes(name)) $(`${name}-value`).textContent = radio.getAttribute("aria-label");
+    }
+  }
+  renderPage();
+}
+
+function renderPage() {
+  const on = preferences.enabled;
+  $("state-note").textContent = STATE_NOTES[on ? page : "off"];
+  const card = on ? CARDS[page === "unavailable" && reloaded ? "stillUnavailable" : page] : undefined;
+  $("card").hidden = card === undefined;
+  if (card !== undefined) {
+    $("card-title").textContent = card.title;
+    $("card-text").textContent = card.text;
+    $("card-sign").toggleAttribute("hidden", !card.warning);
+    for (const link of document.querySelectorAll(".site")) link.toggleAttribute("hidden", Boolean(card.warning));
+    $("card-report").hidden = !card.warning;
   }
   renderPlace();
 }
 
 function renderPlace() {
-  const state = preferences.enabled ? place : place === "unavailable" ? "unavailable" : "off";
-  const usable = state !== "unavailable" && state !== "off" && state !== "nowhere";
-  const saved = state === "saved";
-  placeButtons.set.textContent = saved ? "Update" : "Save place";
-  placeButtons.set.setAttribute("aria-label", saved ? "Update bookmark" : "Save place in this conversation");
-  placeButtons.set.title = saved
-    ? "Replaces this conversation’s bookmark with the first response paragraph in view, or the paragraph containing your selected text."
-    : "Saves the first response paragraph in view, or the paragraph containing your selected text.";
-  placeButtons.set.disabled = !usable;
-  placeButtons.go.disabled = !(usable && saved);
-  placeButtons.clear.disabled = !(usable && saved);
-  // The action a reader most likely came for stands out: Return where there
-  // is a bookmark, Save place where there is none.
-  placeButtons.set.classList.toggle("primary", !saved);
-  placeButtons.go.classList.toggle("primary", saved);
-  say(placeNote, said?.text ?? PLACE_NOTES[state] ?? "", said?.warning ?? false);
+  const saved = place === "saved";
+  // With a place saved it can be returned to also where the replies are not
+  // recognised at the moment; without one there has to be a reply to save.
+  const usable = preferences.enabled && !(first && untouched) && (saved || (place === "none" && page === "ready"));
+  $("place").hidden = !usable;
+  $("end").hidden = usable || !preferences.enabled;
+  $("sample-place").hidden = !(usable && saved);
+  $("place-save-text").textContent = saved ? "Move here" : "Save my place";
+  $("place-ribbon").toggleAttribute("hidden", saved);
+  placeButtons.set.classList.toggle("main", !saved);
+  placeButtons.set.title = "The first paragraph in view, or the one with the text you select";
+  placeButtons.go.hidden = !saved;
+  placeButtons.clear.hidden = !saved;
+  say($("place-note"), said?.text ?? "", said?.warning ?? false);
   // The count is of what the browser has stored, never of what was asked for.
-  placeTotal.textContent = total === null ? "" : `${total} total`;
-  placeTotalName.textContent = total === null ? "" : `${total} bookmarked conversations in total`;
+  $("place-total").textContent = total === null ? "" : total === 0 ? "none" : total === 1 ? "1 conversation" : `${total} conversations`;
 }
 
-// The keys the browser holds for the three bookmark commands. The browser
-// assigns and checks them; the popup only says what they are, exactly as the
-// browser gives them, and opens the way there. Each assigned key is a pair:
-// the action, and its key. Where none is assigned that is said in two words,
-// and where the browser tells nothing, as Firefox for Android does, nothing
-// is shown, not even the help about them.
+// The keys the browser holds for the three commands. The browser assigns and
+// checks them; the popup only says what they are, exactly as the browser
+// gives them, and opens the way there. Where the browser tells nothing, as
+// Firefox for Android does, nothing is shown.
 async function renderShortcut() {
   const commands = await assignedShortcuts();
-  shortcuts.hidden = commands === null;
-  shortcutHelp.hidden = commands === null;
+  $("shortcuts").hidden = commands === null;
   if (commands === null) return;
   const set = commands.filter((command) => command.keys !== "");
-  shortcutState.textContent = set.length === 0 ? "Not set" : "";
-  shortcutSet.textContent = set.length === 0 ? "Set shortcuts" : "Change shortcuts";
-  shortcutList.hidden = set.length === 0;
-  shortcutList.replaceChildren(
+  $("shortcut-state").textContent = set.length === 0 ? "none set" : "";
+  $("shortcut-set").textContent = set.length === 0 ? "Set shortcuts" : "Change shortcuts";
+  $("shortcut-list").hidden = set.length === 0;
+  $("shortcut-list").replaceChildren(
     ...set.flatMap((command) => {
       const action = document.createElement("dt");
       action.textContent = command.label;
@@ -186,37 +209,60 @@ async function renderShortcut() {
 }
 
 // A change of settings is shown at once and said nothing about when it is
-// stored. Only a failure is said, and what Reset did.
-async function update(change, message = "") {
+// stored. Only a failure is said.
+async function update(change) {
   preferences = { ...preferences, ...change };
+  untouched = false;
   render();
   try {
     await savePreferences(preferences);
-    say(status, message);
+    say($("status"), "");
   } catch {
-    say(status, SETTINGS_NOTES.failed, true);
+    say($("status"), SETTINGS_FAILED, true);
   }
 }
 
-const known = (answer) => (answer in PLACE_NOTES ? answer : "unavailable");
+const PLACES = ["none", "saved"];
 
-async function refreshPlace() {
-  place = known((await ask("status")).status);
-  said = null;
-  renderPlace();
+function take(answer) {
+  place = PLACES.includes(answer.status) ? answer.status : "unavailable";
+  if (answer.status === "unavailable") page = "unavailable";
+  else if (typeof answer.page === "string") page = answer.page in STATE_NOTES ? answer.page : "ready";
+}
+
+// Ask the page what it finds. One that is still loading its replies is asked
+// again for a while before it is said that there are none.
+let round = 0;
+async function lookAtPage(until = Date.now() + LOADING_MS) {
+  const mine = (round += 1);
+  for (;;) {
+    const answer = await ask("status");
+    if (mine !== round) return;
+    const waiting = answer.page === "waiting" || (page === "reloading" && answer.status === "unavailable");
+    if (!waiting || Date.now() >= until) {
+      take(answer.page === "waiting" ? { ...answer, page: "unread" } : answer);
+      renderPage();
+      return;
+    }
+    if (page !== "reloading") {
+      page = "waiting";
+      renderPage();
+    }
+    await pause(ASK_AGAIN_MS);
+  }
 }
 
 // What an action has to say, from its answer and from what is saved now.
 function resultOf(request, answer, had) {
-  if (request === "set" && answer === "saved" && had) return { text: "Bookmark updated.", warning: false };
+  if (request === "set" && answer === "saved" && had) return { text: PLACE_MOVED, warning: false };
   const result = PLACE_RESULTS[request][answer];
   if (result === undefined) return null;
   const text = typeof result === "string" ? result : result[place === "saved" ? "saved" : "other"];
   return { text, warning: NOT_DONE[request].includes(answer) };
 }
 
-// Counts the reader's own saved-place actions, so a report asked for before
-// an action never replaces that action's result.
+// Counts the reader's own actions, so a report asked for before an action
+// never replaces that action's result.
 let acted = 0;
 
 async function act(request) {
@@ -229,54 +275,92 @@ async function act(request) {
   const answer = (await ask(request)).status;
   // What the action did is said in its own words; what is saved now is asked
   // again, so the buttons never run ahead of the page.
-  place = known((await ask("status")).status);
+  take(await ask("status"));
   said = resultOf(request, answer, had);
-  renderPlace();
-  // A button that has just switched itself off hands the keyboard on.
-  if (placeButtons[request].disabled && !placeButtons.set.disabled) placeButtons.set.focus();
+  renderPage();
+  // A button that has just gone hands the keyboard on.
+  if (placeButtons[request].hidden) placeButtons.set.focus();
+}
+
+function openHelp(open) {
+  $("main").hidden = open;
+  $("help-view").hidden = !open;
+  $(open ? "help-close" : "help-open").focus();
+}
+
+function openAdjust(open) {
+  $("adjust").setAttribute("aria-expanded", String(open));
+  $("rows").hidden = !open;
+  $("column-name").hidden = !open;
 }
 
 enabled.addEventListener("change", async () => {
+  said = null;
   await update({ enabled: enabled.checked });
   // The page applies the stored change a moment later.
-  const before = acted;
-  setTimeout(() => before === acted && refreshPlace(), 150);
+  setTimeout(() => lookAtPage(), 150);
 });
+for (const button of lookButtons()) {
+  button.addEventListener("click", () => {
+    // A look that replaces a mix of the reader's own can be undone.
+    const mix = lookButtons().every((other) => other.getAttribute("aria-pressed") !== "true");
+    if (mix) before = Object.fromEntries(Object.keys(LOOKS.original).map((aspect) => [aspect, preferences[aspect]]));
+    update(LOOKS[button.dataset.look]);
+  });
+}
+$("undo").addEventListener("click", () => {
+  const mix = before;
+  before = null;
+  update(mix);
+  $("adjust").focus();
+});
+$("adjust").addEventListener("click", () => openAdjust($("rows").hidden));
 for (const name of GROUPS) {
   for (const radio of radios[name]) {
-    radio.addEventListener("change", () => radio.checked && update({ [name]: radio.value }));
+    radio.addEventListener("change", () => {
+      if (!radio.checked) return;
+      before = null;
+      update({ [name]: radio.value });
+    });
   }
 }
-document.getElementById("reset").addEventListener("click", () => {
-  update(resetPreferences(preferences), SETTINGS_NOTES.reset);
-});
 for (const [request, button] of Object.entries(placeButtons)) {
   button.addEventListener("click", () => act(request));
 }
-
-shortcutSet.addEventListener("click", async () => {
-  if (!(await openShortcutSettings())) {
-    said = { text: SHORTCUT_NOTE, warning: false };
-    renderPlace();
-  }
+$("reload").addEventListener("click", async () => {
+  page = "reloading";
+  reloaded = true;
+  renderPage();
+  lookButtons()[0].focus();
+  if (await reloadPage()) await pause(ASK_AGAIN_MS);
+  await lookAtPage(Date.now() + RELOADING_MS);
+});
+$("help-open").addEventListener("click", () => openHelp(true));
+$("help-close").addEventListener("click", () => openHelp(false));
+$("shortcut-set").addEventListener("click", async () => {
+  if (!(await openShortcutSettings())) say($("shortcut-note"), SHORTCUT_NOTE);
 });
 
 const version = api.runtime.getManifest?.().version ?? "";
-document.getElementById("version").textContent = version;
-document.getElementById("version-line").hidden = version === "";
+$("version").textContent = version;
+$("version-line").hidden = version === "";
 renderShortcut();
 
-loadPreferences().then((stored) => {
+Promise.all([loadPreferences(), hasPreferences()]).then(([stored, chosen]) => {
   preferences = stored;
+  first = !chosen;
   render();
-  refreshPlace();
+  lookAtPage();
   // The stored places, now and whenever they change, here or in another tab.
   // What an action reported stays on screen; the state beside it follows.
   watchMarks(async (marks) => {
     total = marks.items.length;
-    const before = acted;
-    const answer = known((await ask("status")).status);
-    if (before === acted) place = answer;
     renderPlace();
+    const mine = acted;
+    const answer = await ask("status");
+    if (mine === acted && page !== "waiting" && page !== "reloading" && page !== "asking") {
+      take(answer.page === "waiting" ? { ...answer, page } : answer);
+      renderPage();
+    }
   });
 });

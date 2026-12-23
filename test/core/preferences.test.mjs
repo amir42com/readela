@@ -4,10 +4,12 @@ import { test } from "node:test";
 import {
   BUNDLED_FONTS,
   DEFAULT_PREFERENCES,
+  LOOKS,
   SPACING_CHOICES,
+  WIDTH_CHOICES,
   changesPage,
+  lookOf,
   normalizePreferences,
-  resetPreferences,
   resolveDirection,
   resolveTypography,
 } from "../../src/core/index.js";
@@ -71,16 +73,34 @@ test("line spacing is Original, 1.5, 1.75 or 2.0, and an earlier choice is read 
   assert.equal(normalizePreferences({ spacing: "2.2" }).version, 2);
 });
 
-test("reset restores reading choices and keeps the on/off state", () => {
-  const custom = { enabled: false, direction: "ltr", theme: "night", font: "sans", size: "140", spacing: "2.0" };
-  assert.deepEqual(resetPreferences(custom), { ...DEFAULT_PREFERENCES, enabled: false });
-  assert.deepEqual(resetPreferences({ ...custom, enabled: true }), { ...DEFAULT_PREFERENCES });
+test("text width starts unchanged, also for a reader whose choices were stored before it existed", () => {
+  assert.deepEqual(WIDTH_CHOICES, ["page", "narrow", "wide", "full"]);
+  for (const width of WIDTH_CHOICES) assert.equal(normalizePreferences({ width }).width, width);
+  for (const unknown of [undefined, "Wide", 60, null]) assert.equal(normalizePreferences({ width: unknown }).width, "page");
+  const stored = { version: 2, enabled: true, direction: "auto", theme: "paper", font: "sans", size: "125", spacing: "1.75" };
+  assert.deepEqual(normalizePreferences(stored), { ...stored, width: "page" });
+});
+
+test("a look sets every aspect but the direction, and is known by what it set", () => {
+  assert.deepEqual(Object.keys(LOOKS), ["original", "comfort", "paper", "night"]);
+  const aspects = Object.keys(DEFAULT_PREFERENCES).filter((name) => !["version", "enabled", "direction"].includes(name));
+  for (const [name, look] of Object.entries(LOOKS)) {
+    assert.deepEqual(Object.keys(look).sort(), [...aspects].sort(), name);
+    // Every value of a look is one the settings know.
+    assert.deepEqual(normalizePreferences({ ...DEFAULT_PREFERENCES, ...look }), { ...DEFAULT_PREFERENCES, ...look }, name);
+    for (const direction of ["page", "auto", "rtl", "ltr"]) assert.equal(lookOf({ direction, ...look }), name);
+    assert.equal(lookOf({ enabled: false, ...look }), name);
+    for (const change of [{ size: "140" }, { width: "wide" }]) assert.equal(lookOf({ ...look, ...change }), null, name);
+  }
+  // Original gives the page back, and a new reader starts from it.
+  assert.equal(changesPage({ direction: "page", ...LOOKS.original }), false);
+  assert.equal(lookOf(DEFAULT_PREFERENCES), "original");
 });
 
 test("the unchanged state of every aspect leaves the page alone", () => {
-  const original = { direction: "page", theme: "page", font: "page", size: "page", spacing: "page" };
+  const original = { direction: "page", theme: "page", font: "page", size: "page", spacing: "page", width: "page" };
   assert.equal(changesPage(original), false);
-  for (const change of [{ direction: "auto" }, { theme: "paper" }, { font: "sans" }, { size: "110" }, { spacing: "1.5" }]) {
+  for (const change of [{ direction: "auto" }, { theme: "paper" }, { font: "sans" }, { size: "110" }, { spacing: "1.5" }, { width: "narrow" }]) {
     assert.equal(changesPage({ ...original, ...change }), true, JSON.stringify(change));
   }
   // An unchanged direction decides nothing, even for clearly right-to-left text.

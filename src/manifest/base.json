@@ -24,13 +24,13 @@
   "permissions": ["storage"],
   "commands": {
     "bookmark": {
-      "description": "Save the bookmark at the reading position, or update it"
+      "description": "Save my place in the conversation, or move it here"
     },
     "bookmark-return": {
-      "description": "Return to the bookmark"
+      "description": "Return to my place"
     },
     "bookmark-remove": {
-      "description": "Remove the bookmark"
+      "description": "Remove my place"
     }
   },
   "web_accessible_resources": [

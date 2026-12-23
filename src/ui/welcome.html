@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Welcome to Readela</title>
+    <link rel="icon" href="../icons/icon-32.png" />
+    <link rel="stylesheet" href="welcome.css" />
+  </head>
+  <body>
+    <header><svg class="logo" width="36" height="36" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="26" /><path d="M33 40h62M50 64h45M74 88h21" /></svg>Readela</header>
+    <main>
+      <div class="words">
+        <h1>How do you like to read?</h1>
+        <p class="lead">Pick a look. Readela uses it for every reply on ChatGPT and Claude, and you can change it at any time from the toolbar.</p>
+        <div class="ways">
+          <a class="first" href="https://chatgpt.com">Open ChatGPT</a>
+          <a href="https://claude.ai">Open Claude</a>
+        </div>
+        <p class="hint">Already have a conversation open? Reload its tab once. To keep Readela in the toolbar, open the browser’s extensions menu and pin it.</p>
+      </div>
+      <div class="try">
+        <div class="sample" id="sample" aria-hidden="true">
+          <p data-sample="ltr">Long answers, easier to follow. The words stay the same; only the way they look changes.</p>
+          <p data-sample="rtl" lang="fa">React یک کتابخانه جاوااسکریپت است. متن فارسی، حتی وقتی با یک کلمه انگلیسی شروع شود، از راست به چپ خوانده می‌شود.</p>
+        </div>
+        <div class="looks" role="group" aria-label="Look">
+          <button type="button" data-look="original" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Original</span></button>
+          <button type="button" data-look="comfort" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Comfort</span></button>
+          <button type="button" data-look="paper" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Paper</span></button>
+          <button type="button" data-look="night" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Night</span></button>
+        </div>
+        <p class="said" id="status" role="status"></p>
+      </div>
+    </main>
+    <footer>Everything stays in this browser. Your conversations are never sent or stored.</footer>
+    <script src="welcome.js"></script>
+  </body>
+</html>

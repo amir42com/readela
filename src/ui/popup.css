@@ -1,366 +1,411 @@
-/* The popup's colours follow the Appearance that is chosen. Original, the
-   state without the attribute, is the browser's own light or dark scheme;
-   Paper and Night are theirs whatever the browser is set to. */
+/* The popup is laid out to be shown whole in the room a browser gives a
+   popup at its ordinary zoom. Where there is less room, or the text is much
+   enlarged, it scrolls; nothing is clipped and no height is fixed. */
+
 :root {
-  color-scheme: light dark;
-  --background: #ffffff;
-  --surface: #f2f3f5;
-  --text: #242629;
-  --muted: #565d65;
-  --border: #828a94;
-  --rule: #dde0e4;
-  --selected: #343b43;
-  --selected-text: #ffffff;
-  --accent: #1d4f8a;
-  --warning: #b24a14;
+  --cell: 32px;
+  --button: 40px;
+  --edge: 14px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --background: #202124;
-    --surface: #2d3035;
-    --text: #f1f3f5;
-    --muted: #bbc2cb;
-    --border: #8b95a2;
-    --rule: #484d55;
-    --selected: #e3e8ee;
-    --selected-text: #202124;
-    --accent: #9cc7f5;
-    --warning: #f2914a;
-  }
-}
-
-:root[data-theme="paper"] {
-  color-scheme: light;
-  --background: #fbf8f2;
-  --surface: #f1ece2;
-  --text: #211d18;
-  --muted: #5a5246;
-  --border: #857b6c;
-  --rule: #d7cfc1;
-  --selected: #302b24;
-  --selected-text: #fffaf1;
-  --accent: #1d4f8a;
-  --warning: #b24a14;
-}
-
-:root[data-theme="night"] {
-  color-scheme: dark;
-  --background: #1f1d1a;
-  --surface: #2b2824;
-  --text: #efe9dd;
-  --muted: #bdb4a5;
-  --border: #948b7c;
-  --rule: #4f4940;
-  --selected: #e7dfd1;
-  --selected-text: #211d18;
-  --accent: #9cc7f5;
-  --warning: #f2914a;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-/* The popup is laid out to be shown whole, footer included, in the room a
-   browser gives a popup at its ordinary zoom. Where there is less room, the
-   text is much enlarged, Help is open or a message is long, the content
-   scrolls; nothing is clipped and no height is fixed. */
 html {
   overflow-y: auto;
 }
 
 body {
-  margin: 0;
   width: 360px;
   max-width: 100%;
-  background: var(--background);
-  color: var(--text);
-  font: 13px/18px system-ui, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 18px;
 }
 
-/* The room at the sides and between a name and its choices is measured from
-   the width the content really has. When the popup scrolls, as it does with
-   Help open, a scrollbar takes 15 pixels or so from that width, which a
-   rule written for the popup's own width cannot see; the rows then give up
-   a little air and stay as they are: 14 pixels at the sides in 360, 12 in
-   345 and less. */
-main {
-  padding: 10px clamp(12px, calc(13.333% - 34px), 14px) 8px;
+.quiet {
+  color: var(--quiet);
 }
+
+/* The top: the name, what Readela is doing here, Help and the switch. */
 
 header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 32px;
+  gap: 10px;
+  padding: 12px var(--edge) 10px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
 }
 
 h1 {
-  margin: 0;
-  font-size: 23px;
+  font-size: 17px;
   font-weight: 700;
-  line-height: 30px;
-  letter-spacing: -0.6px;
+  line-height: 20px;
+  letter-spacing: -0.2px;
 }
 
-h2,
-legend {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 17px;
-  overflow-wrap: anywhere;
+#state-note {
+  min-height: 16px;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 16px;
 }
 
-p {
-  margin: 0;
-}
-
-button {
-  font: inherit;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* On/off switch */
-
-.switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
+.square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--cell);
+  height: var(--cell);
+  border-radius: 8px;
+  color: var(--quiet);
+  font-size: 15px;
   font-weight: 600;
-  cursor: pointer;
 }
 
-.switch input {
+#help-close {
+  background: var(--track);
+  color: var(--text);
+}
+
+#enabled {
   appearance: none;
   position: relative;
   flex: none;
-  width: 38px;
-  height: 23px;
+  width: 44px;
+  height: 26px;
   margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
+  border-radius: 13px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px var(--quiet);
   cursor: pointer;
 }
 
-.switch input::before {
+#enabled::before {
   content: "";
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 15px;
-  height: 15px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--muted);
+  background: var(--quiet);
 }
 
-.switch input:checked {
-  border-color: var(--selected);
-  background: var(--selected);
+#enabled:checked {
+  background: var(--accent);
+  box-shadow: none;
 }
 
-.switch input:checked::before {
-  left: 18px;
-  background: var(--selected-text);
+#enabled:checked::before {
+  left: 21px;
+  background: var(--on-accent);
 }
 
-/* Under the name: what holds for every setting, and Help beside it. Help is
-   closed until it is opened; open, it reads on under the line, and the popup
-   grows and scrolls as it must. */
+:root[data-off] .logo rect {
+  fill: #66717d;
+}
 
-.intro {
+#off-note {
+  padding: 4px var(--edge) 16px;
+  color: var(--quiet);
+  line-height: 19px;
+}
+
+/* A plain message: what is the matter, and what to do about it. */
+
+#card {
+  margin: 2px var(--edge) 12px;
+  padding: 12px var(--edge) 14px;
+  border-radius: 12px;
+  background: var(--track);
+}
+
+#card h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.sign {
+  flex: none;
+  color: var(--mark);
+}
+
+#card-text {
+  margin: 2px 0 10px;
+  color: var(--quiet);
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.ways button {
+  height: var(--cell);
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* The looks and their sample. */
+
+#first-title {
+  margin: 2px var(--edge) 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.sample {
   position: relative;
-  margin: 5px 0 6px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
+  height: 96px;
+  margin: 0 var(--edge) 12px;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
-.intro > .note {
+.lines {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  min-height: 32px;
-  padding-inline-end: 64px;
+  justify-content: safe center;
+  gap: 5px;
+  height: 100%;
+  padding: 8px 26px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  mask-image: linear-gradient(#000 82%, transparent 100%);
 }
 
-.help > summary {
+.sample[data-size="110"] .lines { font-size: 14.85px; }
+.sample[data-size="125"] .lines { font-size: 16.88px; }
+.sample[data-size="140"] .lines { font-size: 18.9px; }
+.sample[data-spacing="1.5"] .lines { line-height: 1.5; }
+.sample[data-spacing="1.75"] .lines { line-height: 1.75; }
+.sample[data-spacing="2.0"] .lines { line-height: 2; }
+.sample[data-width="narrow"] .lines { padding-inline: 44px; }
+.sample[data-width="wide"] .lines { padding-inline: 20px; }
+.sample[data-width="full"] .lines { padding-inline: 14px; }
+
+/* The ribbon of a saved place, as on the page. */
+.sample .ribbon {
   position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+  top: 0;
+  left: 6px;
+  width: 8px;
+  height: 14px;
+  background: var(--mark);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%);
+}
+
+.looks {
+  gap: 8px;
+  padding: 0 var(--edge);
+}
+
+.looks button {
+  gap: 5px;
+  font-size: 12.5px;
+}
+
+.swatch {
+  height: 48px;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+[data-look="original"] .swatch {
+  font-size: 16px;
+}
+
+/* Adjust: closed until it is opened. */
+
+.adjust-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px var(--edge) 0;
+}
+
+#adjust {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 32px;
-  list-style: none;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  border-radius: 3px;
-  cursor: pointer;
+  height: var(--cell);
+  padding-inline-end: 4px;
+  font-weight: 600;
 }
 
-.help > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* The arrow of a thing that opens, drawn so that it is no part of the words. */
-.help > summary::before {
-  content: "";
-  border-block: 4px solid transparent;
-  border-inline-start: 6px solid currentColor;
-}
-
-.help[open] > summary::before {
+#adjust[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
 
-.help-body {
-  padding: 8px 0 4px;
+#mix {
+  color: var(--quiet);
+  font-size: 12px;
 }
 
-.help-body p + p {
-  margin-top: 8px;
+#undo {
+  height: var(--cell);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.help-body strong {
-  display: block;
+.column-name {
+  width: 187px;
+  margin-inline-start: auto;
+  color: var(--quiet);
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+#rows {
+  display: grid;
+  gap: 6px;
+  padding: 0 var(--edge) 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.row-name {
+  flex: 1;
+  min-width: 0;
+  line-height: 16px;
+}
+
+.row-name b {
+  font-weight: 600;
+}
+
+.row-name span {
+  color: var(--quiet);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Original is one quiet column down the rows; colour marks only what is
+   changed. The radio covers its choice, so its focus ring is the choice's. */
+.cells {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  width: 190px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--track);
+}
+
+.cells label {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: calc(var(--cell) - 4px);
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cells label:first-child {
+  flex: 0 0 45px;
+}
+
+.cells input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.cells input:focus-visible {
+  z-index: 1;
+  outline-offset: 0;
+}
+
+.cells label:has(input:checked) {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.cells label:first-child:has(input:checked) {
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--quiet);
   color: var(--text);
 }
 
-/* Settings: each a row, its name at the start and its choices at the end. */
-
-fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+.cells svg,
+#adjust svg,
+#help-close svg,
+#place-clear svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.group,
-.place-row {
-  display: grid;
-  /* The name's column: 82 pixels in the popup's own width, down to 76 in
-     the room a scrollbar leaves, and never less than its longest name needs,
-     also when the text is enlarged. */
-  grid-template-columns: max(clamp(76px, calc(54.55% - 99.1px), 82px), 5.85em) minmax(0, 1fr);
-  align-items: center;
-  column-gap: clamp(6px, calc(9.09% - 23.18px), 7px);
+.dot {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--quiet);
+  border-radius: 50%;
 }
 
-.group {
-  padding: 7px 0;
-  border-bottom: 1px solid var(--rule);
+.dot[data-dot="paper"] {
+  background: var(--paper);
 }
 
-/* A legend that floats is laid out as an ordinary box, so it can stand in
-   the row beside the choices. It still names the group. */
-.group > legend {
-  float: left;
-  grid-area: 1 / 1;
+.dot[data-dot="night"] {
+  background: var(--night);
 }
 
-.group > .segments {
-  grid-area: 1 / 2;
-}
+.small { font-size: 13px; }
+.middle { font-size: 16.5px; }
+.large { font-size: 20px; }
 
-/* The choices of a row share its width evenly, and none is ever narrower
-   than its longest word: a word in a choice does not break. */
-.segments {
-  display: flex;
-  gap: 3px;
-  min-width: 0;
-}
-
-.segments label {
-  position: relative;
-  display: grid;
-  flex: 1 1 0;
-  min-height: 32px;
-  padding: 5px 2px;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--background);
-  text-align: center;
-  cursor: pointer;
-}
-
-/* The radio covers its choice, so its focus ring is the choice's. */
-.segments input {
-  appearance: none;
-  position: absolute;
-  inset: -1px;
-  margin: 0;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-
-/* Selected: a fill and a border of its own and heavier words, at the size of
-   the others, so the choice does not rest on colour. Focus is a separate
-   ring in the accent colour around whichever choice has the keyboard. */
-.segments label:has(input:checked) {
-  border-color: var(--selected);
-  background: var(--selected);
-  color: var(--selected-text);
-  font-weight: 700;
-}
-
-.segments label:has(input:focus-visible) {
-  z-index: 1;
-}
-
-/* Off: the choices stay readable and the selected one stays marked. */
-.settings:disabled .segments label {
-  border-style: dashed;
-  background: var(--surface);
-  color: var(--muted);
-  cursor: default;
-}
-
-.settings:disabled .segments label:has(input:checked) {
-  border-color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
-  font-weight: 700;
-}
-
-.settings:disabled .segments input,
-button:disabled {
-  cursor: default;
-}
-
-/* Something to say, beside what it is about: under the settings about a
-   change of settings, under the bookmark's buttons about the bookmark. */
+/* Something to say, beside what it is about. What did not happen has a sign
+   before the words and a colour of its own. */
 
 .said {
-  color: var(--muted);
+  color: var(--quiet);
   font-size: 12px;
   line-height: 16px;
   overflow-wrap: anywhere;
 }
 
-/* What did not happen: a sign before the words, and a colour of their own. */
+.said:empty {
+  display: none;
+}
+
 .said[data-kind="warning"] {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  color: var(--warning);
+  color: var(--mark);
 }
 
 .said[data-kind="warning"]::before {
@@ -376,274 +421,217 @@ button:disabled {
     linear-gradient(currentColor, currentColor) center 8.5px / 1.5px 1.5px no-repeat;
 }
 
-/* Nothing to say about the settings is the ordinary state: no room is kept. */
 #status {
-  margin-top: 6px;
+  padding: 4px var(--edge);
 }
 
-#status:empty {
-  display: none;
-}
+/* The place in this conversation: one button that fits the moment. */
 
-/* Bookmark: a row like the settings, then what there is to say, then what is
-   known besides. */
-
-.place {
-  margin-top: 5px;
-  padding-top: 2px;
-}
-
-.place-row {
-  padding: 5px 0 4px;
+#place {
+  margin-top: 8px;
+  padding: 10px var(--edge) 12px;
+  border-top: 1px solid var(--line);
 }
 
 .actions {
   display: flex;
-  gap: 4px;
-  min-width: 0;
+  gap: 6px;
 }
 
 .actions button {
-  flex: 1 1 0;
-  min-height: 32px;
-  padding: 5px 3px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--background);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--button);
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--track);
   font-weight: 600;
 }
 
-.actions button.primary {
-  border-color: var(--selected);
-  background: var(--selected);
-  color: var(--selected-text);
+.actions .main {
+  flex: 1;
 }
 
-.actions button:disabled {
-  border-color: var(--border);
-  border-style: dashed;
-  background: var(--surface);
-  color: var(--muted);
+#place-return {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-/* Under the buttons: what there is to say, and at the end of its line the
-   number of conversations that have a bookmark. Room for two lines, so that
-   most of what is said moves nothing. */
-.place-said {
+#place-save svg {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+#place-clear {
+  width: var(--button);
+  padding: 0;
+  color: var(--quiet);
+}
+
+#place-note {
+  margin-top: 7px;
+}
+
+/* Help: a view of its own. */
+
+#help {
+  padding: 2px var(--edge) 14px;
+}
+
+#help dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+#help dt {
+  font-weight: 700;
+}
+
+#help dd {
+  margin: 1px 0 0;
+  color: var(--quiet);
+}
+
+.more {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.pair {
   display: flex;
-  align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  min-height: 32px;
-  margin: 2px 0 3px;
 }
 
-.place-said > .said {
-  flex: 1;
-  min-width: 0;
+.pair b {
+  font-weight: 600;
 }
 
-.total {
+.pair button {
   flex: none;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-/* The shortcuts, a part of their own: its name with the way to the browser's
-   settings beside it, and under it each assigned key as a pair, the action
-   in one column and its key in the other. */
-.shortcuts {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.shortcuts-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 24px;
-}
-
-.shortcuts-head h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 16px;
-}
-
-#shortcut-state:empty {
-  display: none;
-}
-
-.shortcuts-head .quiet {
-  margin-inline-start: auto;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 #shortcut-list {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 2px 16px;
-  margin: 0 0 5px;
+  font-size: 12px;
+  line-height: 16px;
 }
 
-#shortcut-list[hidden] {
-  display: none;
+#shortcut-list dt {
+  font-weight: 400;
 }
 
-#shortcut-list dt,
 #shortcut-list dd {
   margin: 0;
-}
-
-/* A key is shown as the browser gives it, whole; it breaks only where it
-   would otherwise not fit at all. */
-#shortcut-list dd {
   overflow-wrap: anywhere;
 }
 
-/* A quiet button for something done rarely. */
-button.quiet {
-  flex: none;
-  min-height: 24px;
-  padding: 3px 0;
-  border: 0;
-  border-radius: 3px;
-  background: none;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* The footer: the rarely used button, and who made this and which version it
-   is. Nothing is ever said here. */
-
-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 6px;
-  min-height: 24px;
-  margin-top: 4px;
-  padding-top: 3px;
-  border-top: 1px solid var(--rule);
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .about {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.about > span + span:not([hidden])::before {
-  content: " · ";
-  white-space: pre;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .about a {
   color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  border-radius: 3px;
+  font-weight: 400;
 }
 
-:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
+.end {
+  height: 12px;
 }
 
-/* Where the words of a row do not fit beside one another (the text much
-   enlarged, or very little room) the choices go on to a second line whole;
-   nothing is made smaller and no word breaks. Four choices then stand two
-   by two, not three and one: each asks for half the row as soon as the row
-   is narrower than the four words of the widest row need, measured in the
-   text's own size so that it follows the text. Not in a room narrower than
-   any popup is given; see below. */
-@media (min-width: 120px) {
-  .segments,
-  .actions {
-    flex-wrap: wrap;
+/* A phone: everything a finger has to find is bigger, and the popup, which
+   there is a page of its own, takes the width it is given. */
+@media (pointer: coarse) {
+  :root {
+    --cell: 44px;
+    --button: 48px;
   }
 
-  .segments:has(> label:nth-child(4)) > label {
-    flex-basis: calc((11.3em + 34px - 100%) * 999);
-    max-width: calc(50% - 1.5px);
+  .sample {
+    height: 120px;
+  }
+
+  .swatch {
+    height: 60px;
+  }
+
+  .adjust-head {
+    min-height: 50px;
   }
 }
 
-/* In very little room, a name stands over its choices. That makes the popup
-   tall, as do choices on a second line, so neither is for a room narrower
-   than any popup is given: a browser that sizes the popup to its content
-   starts from such a room, and a tall layout there makes it leave space for
-   a scrollbar that the popup, once sized, does not need. */
-@media (min-width: 120px) and (max-width: 290px) {
-  .group,
-  .place-row {
+@media (pointer: coarse) and (min-width: 361px) {
+  body {
+    width: auto;
+  }
+}
+
+/* Very little room: a name stands over its choices. Not in a room narrower
+   than any popup is given; a browser that sizes the popup to its content
+   starts from such a room. */
+@media (min-width: 120px) and (max-width: 330px) {
+  .row {
     display: block;
   }
 
-  .group > legend {
-    float: none;
+  .row-name {
     margin-bottom: 4px;
   }
 
-  .place-row h2 {
-    margin-bottom: 4px;
+  .cells {
+    width: auto;
   }
 
-  .intro > .note {
-    padding-inline-end: 0;
+  .column-name {
+    display: none;
   }
 
-  .help > summary {
-    position: static;
-    height: 24px;
-  }
-}
-
-@media (min-width: 120px) and (max-width: 220px) {
-  .actions button {
-    flex-basis: 100%;
-  }
-
-  .place-said {
+  .actions,
+  .pair {
     flex-wrap: wrap;
   }
 }
 
 @media (forced-colors: active) {
-  .segments label:has(input:checked) {
+  .cells label:has(input:checked),
+  #enabled:checked {
     forced-color-adjust: none;
-    border-color: Highlight;
     background: Highlight;
     color: HighlightText;
   }
 
-  .settings:disabled .segments label:has(input:checked) {
-    border-color: GrayText;
-    background: Canvas;
-    color: GrayText;
+  #enabled {
+    border: 1px solid ButtonText;
   }
 
-  .switch input:checked {
+  #enabled::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+
+  .actions button,
+  .ways button {
+    border: 1px solid ButtonText;
+  }
+
+  .sample .ribbon {
     forced-color-adjust: none;
     background: Highlight;
-    border-color: Highlight;
-  }
-
-  .actions button.primary:not(:disabled) {
-    border-color: Highlight;
-  }
-
-  :focus-visible {
-    outline-color: CanvasText;
   }
 }

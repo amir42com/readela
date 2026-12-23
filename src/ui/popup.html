@@ -8,113 +8,149 @@
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <main>
+    <main id="main">
       <header>
-        <h1>Readela</h1>
-        <label class="switch" for="enabled">
-          <span id="enabled-label" aria-hidden="true">On</span>
-          <input type="checkbox" role="switch" id="enabled" aria-label="Readela" aria-describedby="state-note" />
-        </label>
+        <svg class="logo" width="32" height="32" viewBox="0 0 128 128" aria-hidden="true"><rect width="128" height="128" rx="26" /><path d="M33 40h62M50 64h45M74 88h21" /></svg>
+        <div class="name">
+          <h1>Readela</h1>
+          <p id="state-note" role="status"></p>
+        </div>
+        <button type="button" class="square" id="help-open" aria-label="Help">?</button>
+        <input type="checkbox" role="switch" id="enabled" aria-label="Readela" />
       </header>
 
-      <div class="intro">
-        <p class="note" id="state-note"><span>Settings apply instantly.</span> <span>Original keeps the site’s setting.</span></p>
-        <details class="help" id="help">
-          <summary id="help-summary">Help</summary>
-          <div class="help-body">
-            <p><strong>Appearance</strong> Original leaves response colours unchanged; the popup follows your browser’s light or dark theme. Paper uses warm light colours, and Night uses dark colours, for both responses and the popup.</p>
-            <p><strong>Text direction</strong> Auto chooses text direction from the words in each paragraph. RTL means right-to-left; LTR means left-to-right. Code, mathematics and web addresses keep their own presentation.</p>
-            <p><strong>Font</strong> Readela Sans uses Inter for Latin and Vazirmatn for Persian and Arabic. Other scripts use your device’s fonts.</p>
-            <p><strong>Text size and line spacing</strong> 110%, 125% and 140% enlarge the site’s text size. Line spacing of 1.5, 1.75 or 2.0 sets the line height to that multiple of the text size.</p>
-            <p><strong>Bookmark</strong> One bookmark per conversation, stored on this device. Save place marks the first response paragraph in view, or the paragraph containing your selected text. Update replaces that conversation’s bookmark. Return goes to it; Remove deletes it. The total covers all bookmarked conversations.</p>
-            <p id="help-shortcuts"><strong>Shortcuts</strong> Shortcuts are optional and have no keys until you assign them in your browser’s extension shortcut settings. Save place / Update uses the same shortcut.</p>
-            <p><strong>Reset settings</strong> Reset restores Original for appearance, font, text size and line spacing, and Auto for text direction. It keeps Readela On or Off and keeps your bookmarks.</p>
-          </div>
-        </details>
-      </div>
+      <p id="off-note" hidden>The page is exactly as the site made it. Your look and your saved places are kept.</p>
 
-      <fieldset id="settings" class="settings">
-        <legend class="hidden">Reading settings</legend>
-
-        <fieldset class="group">
-          <legend>Appearance</legend>
-          <div class="segments">
-            <label><input type="radio" name="theme" value="page" /><span>Original</span></label>
-            <label><input type="radio" name="theme" value="paper" /><span>Paper</span></label>
-            <label><input type="radio" name="theme" value="night" /><span>Night</span></label>
-          </div>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend><span aria-hidden="true">Direction</span><span class="hidden">Text direction</span></legend>
-          <div class="segments">
-            <label><input type="radio" name="direction" value="page" /><span>Original</span></label>
-            <label><input type="radio" name="direction" value="auto" /><span>Auto</span></label>
-            <label><input type="radio" name="direction" value="rtl" aria-label="RTL, right-to-left" /><span>RTL</span></label>
-            <label><input type="radio" name="direction" value="ltr" aria-label="LTR, left-to-right" /><span>LTR</span></label>
-          </div>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend>Font</legend>
-          <div class="segments">
-            <label><input type="radio" name="font" value="page" /><span>Original</span></label>
-            <label><input type="radio" name="font" value="sans" /><span>Readela Sans</span></label>
-          </div>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend>Text size</legend>
-          <div class="segments">
-            <label><input type="radio" name="size" value="page" /><span>Original</span></label>
-            <label><input type="radio" name="size" value="110" /><span>110%</span></label>
-            <label><input type="radio" name="size" value="125" /><span>125%</span></label>
-            <label><input type="radio" name="size" value="140" /><span>140%</span></label>
-          </div>
-        </fieldset>
-
-        <fieldset class="group">
-          <legend>Line spacing</legend>
-          <div class="segments">
-            <label><input type="radio" name="spacing" value="page" /><span>Original</span></label>
-            <label><input type="radio" name="spacing" value="1.5" /><span>1.5</span></label>
-            <label><input type="radio" name="spacing" value="1.75" /><span>1.75</span></label>
-            <label><input type="radio" name="spacing" value="2.0" /><span>2.0</span></label>
-          </div>
-        </fieldset>
-      </fieldset>
-      <p class="said" id="status" role="status" aria-live="polite" aria-atomic="true"></p>
-
-      <section class="place" aria-labelledby="place-title">
-        <div class="place-row">
-          <h2 id="place-title">Bookmark</h2>
-          <div class="actions">
-            <button type="button" id="place-save" aria-label="Save place in this conversation" title="Saves the first response paragraph in view, or the paragraph containing your selected text.">Save place</button>
-            <button type="button" id="place-return" aria-label="Return to bookmark">Return</button>
-            <button type="button" id="place-clear" aria-label="Remove bookmark">Remove</button>
-          </div>
-        </div>
-        <div class="place-said">
-          <p class="said" id="place-note" role="status" aria-live="polite" aria-atomic="true"></p>
-          <p class="total"><span id="place-total" aria-hidden="true"></span><span class="hidden" id="place-total-name"></span></p>
-        </div>
-        <div class="shortcuts" id="shortcuts" hidden>
-          <div class="shortcuts-head">
-            <h3 id="shortcuts-title">Shortcuts</h3>
-            <span id="shortcut-state"></span>
-            <button type="button" id="shortcut-set" class="quiet" title="Opens your browser’s extension shortcut settings. The browser assigns and manages shortcuts."></button>
-          </div>
-          <dl id="shortcut-list" aria-labelledby="shortcuts-title" hidden></dl>
+      <section id="card" aria-labelledby="card-title" hidden>
+        <h2>
+          <svg class="sign" id="card-sign" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.8" /><path d="M8 4.6v4M8 11.3v.1" /></svg>
+          <span id="card-title"></span>
+        </h2>
+        <p id="card-text"></p>
+        <div class="ways">
+          <button type="button" id="reload">Reload this tab</button>
+          <a class="site" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+          <a class="site" href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>
+          <a id="card-report" href="https://github.com/amir42com/readela/issues" target="_blank" rel="noopener noreferrer">Report it</a>
         </div>
       </section>
 
-      <footer>
-        <button type="button" id="reset" class="quiet" title="Restores the default reading settings. Keeps Readela On or Off and keeps your bookmarks.">Reset settings</button>
-        <p class="about">
-          <span>By <a id="publisher" href="https://amir42.com" target="_blank" rel="noopener noreferrer">Amir42</a></span>
-          <span id="version-line">Version <span id="version"></span></span>
-        </p>
-      </footer>
+      <div id="settings" hidden>
+        <h2 id="first-title" hidden>Pick a look to start</h2>
+        <div class="sample" id="sample" aria-hidden="true">
+          <span class="ribbon" id="sample-place" hidden></span>
+          <div class="lines">
+            <p data-sample="ltr">Long answers, easier to follow.</p>
+            <p data-sample="rtl" lang="fa">React یک کتابخانه است.</p>
+          </div>
+        </div>
+        <div class="looks" role="group" aria-label="Look">
+          <button type="button" data-look="original" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Original</span></button>
+          <button type="button" data-look="comfort" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Comfort</span></button>
+          <button type="button" data-look="paper" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Paper</span></button>
+          <button type="button" data-look="night" aria-pressed="false"><span class="swatch" aria-hidden="true">Aa</span><span>Night</span></button>
+        </div>
+
+        <div class="adjust-head">
+          <button type="button" id="adjust" aria-expanded="false" aria-controls="rows"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="m4 2 4 4-4 4" /></svg>Adjust</button>
+          <span id="mix" hidden>Your mix</span>
+          <button type="button" id="undo" hidden>Undo</button>
+          <span class="column-name" id="column-name" aria-hidden="true" hidden>Original</span>
+        </div>
+        <div id="rows" hidden>
+          <div class="row" role="radiogroup" aria-labelledby="theme-name">
+            <div class="row-name"><b id="theme-name">Appearance</b> <span id="theme-value" aria-hidden="true"></span></div>
+            <div class="cells">
+              <label title="Original"><input type="radio" name="theme" value="page" aria-label="Original" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 10h8" /></svg></label>
+              <label title="Paper"><input type="radio" name="theme" value="paper" aria-label="Paper" /><span class="dot" data-dot="paper"></span><span aria-hidden="true">Paper</span></label>
+              <label title="Night"><input type="radio" name="theme" value="night" aria-label="Night" /><span class="dot" data-dot="night"></span><span aria-hidden="true">Night</span></label>
+            </div>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="direction-name">
+            <div class="row-name"><b id="direction-name">Direction</b> <span id="direction-value" aria-hidden="true"></span></div>
+            <div class="cells">
+              <label title="Original"><input type="radio" name="direction" value="page" aria-label="Original" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 10h8" /></svg></label>
+              <label title="Auto"><input type="radio" name="direction" value="auto" aria-label="Auto" /><span aria-hidden="true">Auto</span></label>
+              <label title="Right to left"><input type="radio" name="direction" value="rtl" aria-label="Right to left" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M3 4h16M8 10h11M13 16h6" /></svg></label>
+              <label title="Left to right"><input type="radio" name="direction" value="ltr" aria-label="Left to right" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M3 4h16M3 10h11M3 16h6" /></svg></label>
+            </div>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="font-name">
+            <div class="row-name"><b id="font-name">Font</b> <span id="font-value" aria-hidden="true"></span></div>
+            <div class="cells">
+              <label title="Original"><input type="radio" name="font" value="page" aria-label="Original" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 10h8" /></svg></label>
+              <label title="Readela Sans"><input type="radio" name="font" value="sans" aria-label="Readela Sans" /><span aria-hidden="true">Readela Sans</span></label>
+            </div>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="size-name">
+            <div class="row-name"><b id="size-name">Text size</b> <span id="size-value" aria-hidden="true"></span></div>
+            <div class="cells">
+              <label title="Original"><input type="radio" name="size" value="page" aria-label="Original" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 10h8" /></svg></label>
+              <label title="110%"><input type="radio" name="size" value="110" aria-label="110%" /><span class="small" aria-hidden="true">A</span></label>
+              <label title="125%"><input type="radio" name="size" value="125" aria-label="125%" /><span class="middle" aria-hidden="true">A</span></label>
+              <label title="140%"><input type="radio" name="size" value="140" aria-label="140%" /><span class="large" aria-hidden="true">A</span></label>
+            </div>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="spacing-name">
+            <div class="row-name"><b id="spacing-name">Line spacing</b> <span id="spacing-value" aria-hidden="true"></span></div>
+            <div class="cells">
+              <label title="Original"><input type="radio" name="spacing" value="page" aria-label="Original" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 10h8" /></svg></label>
+              <label title="1.5"><input type="radio" name="spacing" value="1.5" aria-label="1.5" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M3 6h16M3 10h16M3 14h16" /></svg></label>
+              <label title="1.75"><input type="radio" name="spacing" value="1.75" aria-label="1.75" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M3 4.5h16M3 10h16M3 15.5h16" /></svg></label>
+              <label title="2.0"><input type="radio" name="spacing" value="2.0" aria-label="2.0" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M3 3h16M3 10h16M3 17h16" /></svg></label>
+            </div>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="width-name">
+            <div class="row-name"><b id="width-name">Text width</b> <span id="width-value" aria-hidden="true"></span></div>
+            <div class="cells">
+              <label title="Original"><input type="radio" name="width" value="page" aria-label="Original" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 10h8" /></svg></label>
+              <label title="Narrow"><input type="radio" name="width" value="narrow" aria-label="Narrow" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M7 3v14M15 3v14M10.5 10h1" /></svg></label>
+              <label title="Wide"><input type="radio" name="width" value="wide" aria-label="Wide" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M4 3v14M18 3v14M8 10h6" /></svg></label>
+              <label title="Full"><input type="radio" name="width" value="full" aria-label="Full" /><svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M1.5 3v14M20.5 3v14M5.5 10h11" /></svg></label>
+            </div>
+          </div>
+        </div>
+        <p class="said" id="status" role="status"></p>
+      </div>
+
+      <section id="place" aria-label="Your place" hidden>
+        <div class="actions">
+          <button type="button" class="main" id="place-return" hidden>Return to my place</button>
+          <button type="button" id="place-save"><svg id="place-ribbon" width="10" height="15" viewBox="0 0 10 17" aria-hidden="true"><path d="M1 1h8v13.5l-4-4-4 4z" /></svg><span id="place-save-text">Save my place</span></button>
+          <button type="button" id="place-clear" aria-label="Remove my place" title="Remove my place" hidden><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m3 3 8 8M11 3l-8 8" /></svg></button>
+        </div>
+        <p class="said" id="place-note" role="status"></p>
+      </section>
+      <div class="end" id="end" hidden></div>
+    </main>
+
+    <main id="help-view" hidden>
+      <header>
+        <button type="button" class="square" id="help-close" aria-label="Back"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" /></svg></button>
+        <h1 class="name">Help</h1>
+      </header>
+      <div id="help">
+        <dl>
+          <div><dt>Look</dt><dd>One tap sets colours, font, size and spacing. Original gives the page back.</dd></div>
+          <div><dt>Direction</dt><dd>Auto reads the words in each paragraph. Code, maths and web addresses stay as they are.</dd></div>
+          <div><dt>Readela Sans</dt><dd>Inter for Latin text, Vazirmatn for Persian and Arabic.</dd></div>
+          <div><dt>My place</dt><dd>One mark in each conversation, at the first paragraph in view or at the text you select.</dd></div>
+          <div><dt>Privacy</dt><dd>Everything stays in this browser. Your conversations are never sent or stored.</dd></div>
+        </dl>
+        <div class="more">
+          <div class="pair" id="shortcuts" hidden>
+            <span><b id="shortcuts-title">Shortcuts</b> <span class="quiet" id="shortcut-state"></span></span>
+            <button type="button" id="shortcut-set"></button>
+          </div>
+          <dl id="shortcut-list" aria-labelledby="shortcuts-title" hidden></dl>
+          <p class="said" id="shortcut-note" role="status"></p>
+          <div class="pair">
+            <span><b>Saved places</b> <span class="quiet" id="place-total"></span></span>
+            <a href="https://github.com/amir42com/readela/issues" target="_blank" rel="noopener noreferrer">Report a problem</a>
+          </div>
+          <p class="about">By <a id="publisher" href="https://amir42.com" target="_blank" rel="noopener noreferrer">Amir42</a><span id="version-line"> · Version <span id="version"></span></span></p>
+        </div>
+      </div>
     </main>
     <script src="popup.js"></script>
   </body>

@@ -14,6 +14,7 @@ export const THEME_CHOICES = Object.freeze(["page", "paper", "night"]);
 export const FONT_CHOICES = Object.freeze(["page", "sans"]);
 export const SIZE_CHOICES = Object.freeze(["page", "110", "125", "140"]);
 export const SPACING_CHOICES = Object.freeze(["page", "1.5", "1.75", "2.0"]);
+export const WIDTH_CHOICES = Object.freeze(["page", "narrow", "wide", "full"]);
 
 // Line spacing as earlier builds of this version stored it, and what each
 // value is read as now.
@@ -31,6 +32,19 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   font: "page",
   size: "page",
   spacing: "page",
+  width: "page",
+});
+
+/**
+ * The looks: each sets every aspect of a page's looks at once, in one tap. A
+ * look never says anything about direction, which follows the language of the
+ * text and not the reader's taste.
+ */
+export const LOOKS = Object.freeze({
+  original: Object.freeze({ theme: "page", font: "page", size: "page", spacing: "page", width: "page" }),
+  comfort: Object.freeze({ theme: "page", font: "sans", size: "110", spacing: "1.75", width: "page" }),
+  paper: Object.freeze({ theme: "paper", font: "sans", size: "110", spacing: "1.75", width: "page" }),
+  night: Object.freeze({ theme: "night", font: "sans", size: "110", spacing: "1.75", width: "page" }),
 });
 
 const pick = (value, choices, fallback) => (choices.includes(value) ? value : fallback);
@@ -42,10 +56,11 @@ const pick = (value, choices, fallback) => (choices.includes(value) ? value : fa
  *
  * This is also the migration from version 1: its fields are read one by one,
  * so every choice that still exists is kept, the removed serif font falls back
- * to the page's own font, and the new theme starts unchanged.
+ * to the page's own font, and the new theme starts unchanged. A choice added
+ * within a version, the text width, starts unchanged in the same way.
  *
  * @param {any} raw
- * @returns {{ version: number, enabled: boolean, direction: string, theme: string, font: string, size: string, spacing: string }}
+ * @returns {{ version: number, enabled: boolean, direction: string, theme: string, font: string, size: string, spacing: string, width: string }}
  */
 export function normalizePreferences(raw) {
   const source = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -57,16 +72,21 @@ export function normalizePreferences(raw) {
     font: pick(source.font, FONT_CHOICES, DEFAULT_PREFERENCES.font),
     size: pick(source.size, SIZE_CHOICES, DEFAULT_PREFERENCES.size),
     spacing: pick(EARLIER_SPACING[source.spacing] ?? source.spacing, SPACING_CHOICES, DEFAULT_PREFERENCES.spacing),
+    width: pick(source.width, WIDTH_CHOICES, DEFAULT_PREFERENCES.width),
   };
 }
 
 /**
- * Reset every reading choice to its default while keeping the on/off state.
+ * The name of the look the preferences amount to, or null for a mix of the
+ * reader's own.
  *
- * @param {{ enabled: boolean }} current
+ * @param {Partial<ReturnType<typeof normalizePreferences>>} preferences
+ * @returns {keyof typeof LOOKS | null}
  */
-export function resetPreferences(current) {
-  return { ...DEFAULT_PREFERENCES, enabled: normalizePreferences(current).enabled };
+export function lookOf(preferences) {
+  const chosen = normalizePreferences(preferences);
+  const names = /** @type {(keyof typeof LOOKS)[]} */ (Object.keys(LOOKS));
+  return names.find((name) => Object.entries(LOOKS[name]).every(([aspect, value]) => chosen[aspect] === value)) ?? null;
 }
 
 /**
@@ -76,8 +96,8 @@ export function resetPreferences(current) {
  * @param {ReturnType<typeof normalizePreferences>} preferences
  */
 export function changesPage(preferences) {
-  const { direction, theme, font, size, spacing } = normalizePreferences(preferences);
-  return [direction, theme, font, size, spacing].some((choice) => choice !== "page");
+  const { direction, theme, font, size, spacing, width } = normalizePreferences(preferences);
+  return [direction, theme, font, size, spacing, width].some((choice) => choice !== "page");
 }
 
 // Latin and Latin Extended, with the punctuation, currency signs and few

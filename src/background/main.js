@@ -1,4 +1,4 @@
-// Background component. It does two things, both for the bookmark:
+// Background component. It does two things for the bookmark, and one once:
 //
 // - it hears the commands the browser manages for Readela (save or update the
 //   bookmark, return to it, remove it) and passes each to the page in the tab
@@ -8,7 +8,9 @@
 //   and this component makes it, one change after another, each against what
 //   is stored at that moment, and answers once the browser has stored it. Two
 //   tabs that save at the same moment therefore cannot lose one another's
-//   bookmark.
+//   bookmark;
+// - when Readela is installed, and only then, it opens the page that lets the
+//   reader pick a look. Never after an update.
 //
 // It keeps nothing between two changes but their order, sets no timer, makes
 // no request and asks for no permission beyond the storage the extension
@@ -48,6 +50,22 @@ export async function onCommand(command, tab) {
 // writes it.
 api.commands?.onCommand?.addListener(onCommand);
 answerMarkChanges(createMarkWriter());
+
+/**
+ * Open the page for a new reader, once: not after an update of Readela or of
+ * the browser.
+ *
+ * @param {{ reason: string }} details
+ */
+export async function onInstalled({ reason }) {
+  if (reason !== "install") return;
+  try {
+    await api.tabs.create({ url: api.runtime.getURL("welcome/welcome.html") });
+  } catch {
+    // No window to open it in. The popup says the same.
+  }
+}
+api.runtime.onInstalled?.addListener(onInstalled);
 // Reachable by name inside this component only, so that the handler can be
 // called where a key the browser manages cannot be pressed: in the tests.
 globalThis.readelaOnCommand = onCommand;

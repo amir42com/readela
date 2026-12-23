@@ -10,6 +10,11 @@ export async function loadPreferences() {
   return normalizePreferences(stored[PREFERENCES_KEY]);
 }
 
+/** Whether the reader has ever chosen anything: nothing is stored until then. */
+export async function hasPreferences() {
+  return (await api.storage.local.get(PREFERENCES_KEY))[PREFERENCES_KEY] !== undefined;
+}
+
 export async function savePreferences(preferences) {
   await api.storage.local.set({ [PREFERENCES_KEY]: normalizePreferences(preferences) });
 }
