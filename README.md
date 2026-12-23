@@ -23,9 +23,8 @@ built and loaded for development, as described below.
 
 ## What it does
 
-This describes the code in this repository. The looks, the text width, the
-layout of the popup and its messages are new since version 0.4.0 and are not in
-a published version yet.
+This describes version 0.5.0. The looks, the text width, the layout of the
+popup and its messages are new in it.
 
 - **On/off switch.** Off shows the page exactly as the site presents it and
   keeps your settings and saved places.
@@ -83,9 +82,10 @@ touched. The underlying text, selection and copying are unchanged.
 
 ## What has been checked
 
-What is new since version 0.4.0 passed the automated checks in Chrome 159 and
-Firefox 162 on Linux, on synthetic pages only; it has not been used on the
-signed-in sites yet. The dated evidence says exactly what ran.
+Version 0.5.0 passed the automated checks in Chrome 159 and Firefox 162 on
+Linux, on synthetic pages. On 2026-12-23 the owner tried its build and reported
+that everything is good; that is a report, not part of the automated evidence.
+The dated evidence says exactly what ran.
 
 Automated checks of version 0.3.0, in Chrome 154.0.8037.98 and Firefox 157.0
 on Windows 11:
@@ -119,6 +119,8 @@ The minimum browser versions declared in the manifests (Chrome 121, Firefox
 dated evidence, newest first; a later file supersedes an earlier one where
 they differ:
 
+- [docs/evidence/2026-12-23-readela-0.5.0-release.md](docs/evidence/2026-12-23-readela-0.5.0-release.md)
+  (the release of 0.5.0: the store text and images, the packages and the stores)
 - [docs/evidence/2026-12-23-readela-looks-and-text-width.md](docs/evidence/2026-12-23-readela-looks-and-text-width.md)
   (the looks, text width, the new popup and the page after install)
 - [docs/evidence/2026-12-23-readela-page-parts.md](docs/evidence/2026-12-23-readela-page-parts.md)
@@ -159,8 +161,8 @@ npm run package
 This writes two loadable directories and two archives:
 
 ```
-dist/chrome/                              dist/packages/readela-0.4.0-chrome.zip
-dist/firefox/                             dist/packages/readela-0.4.0-firefox.zip
+dist/chrome/                              dist/packages/readela-0.5.0-chrome.zip
+dist/firefox/                             dist/packages/readela-0.5.0-firefox.zip
 ```
 
 ### Chrome — load unpacked (development install)
