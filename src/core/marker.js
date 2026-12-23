@@ -68,7 +68,7 @@ export function fingerprint(text) {
  * same conversation shares, so a conversation opened directly and the same
  * conversation opened inside a project agree.
  *
- * @param {RegExp[]} patterns the site's conversation routes, each capturing the identifier
+ * @param {readonly RegExp[]} patterns the site's conversation routes, each capturing the identifier
  * @param {string} path the address path
  * @returns {string | null}
  */
@@ -236,8 +236,8 @@ function validPlace(item) {
  * An object that holds more places than the bound, which this code never
  * writes, is read up to the bound.
  *
- * @param {unknown} raw
- * @returns {{ version: number, items: (ReturnType<typeof createPlace> & { k: string })[] }}
+ * @param {any} raw
+ * @returns {{ version: number, items: (ReturnType<typeof createPlace> & { k: string, r?: string })[] }}
  */
 export function normalizeMarks(raw) {
   const current = raw !== null && typeof raw === "object" && raw.version === MARKS_VERSION && Array.isArray(raw.items);
@@ -312,7 +312,7 @@ export function removeMark(marks, key) {
  * - `{ change: "row", key, row }`: the row the conversation is listed in (see
  *   `rowFingerprint`), on the place it has; nothing where it has none.
  *
- * @param {unknown} request
+ * @param {any} request
  * @returns {((marks: unknown) => ReturnType<typeof normalizeMarks>) | null}
  */
 export function changeFor(request) {

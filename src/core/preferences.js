@@ -44,7 +44,7 @@ const pick = (value, choices, fallback) => (choices.includes(value) ? value : fa
  * so every choice that still exists is kept, the removed serif font falls back
  * to the page's own font, and the new theme starts unchanged.
  *
- * @param {unknown} raw
+ * @param {any} raw
  * @returns {{ version: number, enabled: boolean, direction: string, theme: string, font: string, size: string, spacing: string }}
  */
 export function normalizePreferences(raw) {
@@ -120,6 +120,7 @@ const NO_KERNING = '"kern" 0';
  * stand where they stood to within a fraction of a pixel. Vazirmatn keeps
  * its own, which Persian needs.
  */
+/** @type {readonly { family: string, file: string, style: string, weight: string, unicodeRange: string, features?: string }[]} */
 export const BUNDLED_FONTS = Object.freeze([
   Object.freeze({
     family: "Readela Sans Arabic",
@@ -169,7 +170,7 @@ const FONT_STACKS = Object.freeze({
 /**
  * Resolve preferences into presentation values.
  *
- * @param {ReturnType<typeof normalizePreferences>} preferences
+ * @param {Partial<ReturnType<typeof normalizePreferences>>} preferences
  * @returns {{ fontFamily: string | null, fontFamilyRtl: string | null, scale: number | null, lineHeight: number | null }}
  *   `null` means "leave the page's own value". `fontFamilyRtl` is the stack
  *   for text that reads right-to-left.

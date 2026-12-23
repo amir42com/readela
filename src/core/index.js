@@ -1,7 +1,7 @@
 // Readela core: portable reading rules with no DOM, browser-extension API or
 // UI dependency.
 
-export { measureScripts, addCounts } from "./script.js";
+export { measureScripts } from "./script.js";
 export {
   DIRECTION,
   RTL_SHARE_THRESHOLD,

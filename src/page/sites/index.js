@@ -64,6 +64,31 @@
 import { chatgpt } from "./chatgpt.js";
 import { claude } from "./claude.js";
 
+/**
+ * The same contract for the type check.
+ *
+ * @typedef {object} Site
+ * @property {string} id
+ * @property {string} name
+ * @property {readonly string[]} hosts
+ * @property {string} exclude
+ * @property {string} [rows]
+ * @property {string} [rowShown]
+ * @property {"edge"} [rowPlacement]
+ * @property {string} scope
+ * @property {readonly RegExp[]} conversation
+ * @property {string} [scroller]
+ * @property {string} [within]
+ * @property {string} user
+ * @property {string} [extraBlocks]
+ * @property {string} prose
+ * @property {string} capsule
+ * @property {string} [token]
+ * @property {string} [turn]
+ * @property {string} [order]
+ */
+
+/** @type {readonly Site[]} */
 export const SITES = Object.freeze([chatgpt, claude]);
 
 /**

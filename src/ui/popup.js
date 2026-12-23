@@ -69,10 +69,10 @@ const SETTINGS_NOTES = {
 const SHORTCUT_NOTE = "Open your browser’s extension shortcut settings to set or change shortcuts.";
 
 const root = document.documentElement;
-const enabled = document.getElementById("enabled");
+const enabled = /** @type {HTMLInputElement} */ (document.getElementById("enabled"));
 const enabledLabel = document.getElementById("enabled-label");
 const stateNote = document.getElementById("state-note");
-const settings = document.getElementById("settings");
+const settings = /** @type {HTMLFieldSetElement} */ (document.getElementById("settings"));
 const status = document.getElementById("status");
 const placeNote = document.getElementById("place-note");
 const placeTotal = document.getElementById("place-total");
@@ -83,11 +83,13 @@ const shortcutSet = document.getElementById("shortcut-set");
 const shortcutList = document.getElementById("shortcut-list");
 const shortcutHelp = document.getElementById("help-shortcuts");
 const placeButtons = {
-  set: document.getElementById("place-save"),
-  go: document.getElementById("place-return"),
-  clear: document.getElementById("place-clear"),
+  set: /** @type {HTMLButtonElement} */ (document.getElementById("place-save")),
+  go: /** @type {HTMLButtonElement} */ (document.getElementById("place-return")),
+  clear: /** @type {HTMLButtonElement} */ (document.getElementById("place-clear")),
 };
-const radios = Object.fromEntries(GROUPS.map((name) => [name, [...document.querySelectorAll(`input[name="${name}"]`)]]));
+const radios = Object.fromEntries(
+  GROUPS.map((name) => [name, [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll(`input[name="${name}"]`))]]),
+);
 
 let preferences;
 let place = "unavailable";
@@ -98,6 +100,7 @@ let said = null;
 
 // Requests to the page are answered one at a time and in the order they were
 // made, so a slow first report can never overwrite the result of a later action.
+/** @type {Promise<unknown>} */
 let asked = Promise.resolve();
 const ask = (request) => {
   const answer = asked.then(() => askPage(request));
