@@ -4465,6 +4465,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       const target = await browser.waitForTarget((one) => one.type() === "page" && new URL(one.url()).pathname === "/popup/popup.html" && new URL(one.url()).search === "", { timeout: 10000 });
       const opened = await target.asPage();
       await opened.waitForFunction(() => document.querySelector('input[name="direction"]:checked') !== null && document.querySelector("#place-note").textContent !== "", { polling: 100 });
+      await settlePopupFont(opened);
       await sleep(400);
       const facts = await opened.evaluate(() => {
         const footer = document.querySelector("#publisher").getBoundingClientRect();
