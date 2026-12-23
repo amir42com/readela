@@ -2,8 +2,9 @@
 
 Four small layers with plain data between them. Chrome and Firefox share all
 of the code; only the manifest and one address in the stylesheet differ.
-The feature the reader knows as a **bookmark** is called the saved place in
-the code and in this document: one place per conversation.
+The feature the reader knows as **my place** (a bookmark, up to version 0.4.0)
+is called the saved place in the code and in this document: one place per
+conversation.
 Supporting another site means adding one adapter and its host to the manifest;
 the core, the popup and the preference model do not change.
 
@@ -11,9 +12,10 @@ the core, the popup and the preference model do not change.
 src/core/      portable rules            no DOM, no extension API, no UI
 src/page/      page integration          DOM reading and marking, site adapter
 src/browser/   browser integration       extension namespace, storage, messages
-src/ui/        popup                     controls over the shared preferences
+src/ui/        popup, first page         controls over the shared preferences
 src/content/   content script entry      wires storage and messages -> page
-src/background/ background component     passes the browser's commands to a page; writes the bookmarks
+src/background/ background component     passes the browser's commands to a page; writes the places;
+                                          opens the first page once, after install
 src/fonts/     packaged fonts            Inter, Vazirmatn and their licences
 src/manifest/  base + per-browser keys
 ```
@@ -34,6 +36,11 @@ src/manifest/  base + per-browser keys
   line height. The stored word for the unchanged state of every aspect is
   `"page"`; the popup calls it Original. Line spacing is 1.5, 1.75 or 2.0;
   the 1.6, 1.9 and 2.2 of earlier builds of this version are read as those.
+  Text width (`width`) was added within version 2: stored preferences without
+  it are read as Original. `LOOKS` names the four looks, each a value for
+  every aspect except direction, and `lookOf` says which look the preferences
+  amount to, or none. No look is stored; what is stored is always the single
+  choices.
 - `theme.js` — the Paper and Night palettes, the colours of the saved place,
   the WCAG contrast calculation the palettes are held to by the tests, and
   `colourAlpha`, which reads how opaque a colour is from the text a browser
@@ -84,6 +91,7 @@ is tested with Node's built-in test runner and nothing else.
 - `reader.js` and the parts it puts together: the one object that touches the
   page. `page.js` holds the document, the state the parts share and the one way
   marks are written; `surface.js` says what in a response is Readela's;
+  `column.js` sets how wide its text is and measures the room there is for it;
   `blocks.js` gives the blocks their direction, alignment and mirroring;
   `places.js` finds and shows the saved place; `search.js` looks for one that is
   not in the document; `rows.js` marks the site's lists; and `reader.js` follows
@@ -97,7 +105,14 @@ is tested with Node's built-in test runner and nothing else.
     pinned to a physical side and are re-expressed on logical sides; if they
     moved, the page's own layout is left as it is.
   - **Reading surface.** Described under "Reading themes".
+  - **Text width.** Described under "Text width".
   - **Saved place.** Described under "Saved place".
+  - **What the page holds.** Asked by the popup, and never by itself, the
+    reader answers what it finds to read (`pageState`): replies (`ready`), a
+    page that is no conversation (`elsewhere`), no reply on a page that is
+    still changing (`waiting`), no reply but some text it can set (`part`),
+    or nothing (`unread`). The popup turns that into plain words, so a site
+    that has changed is said and not passed over in silence.
   - **Following the page.** Described under "What runs, and when".
     `apply` is idempotent; `stop` removes every mark and custom property
     and releases everything the reader holds.
@@ -111,8 +126,8 @@ decides everything:
 
 1. **The reading surface** is a root of response text that the adapter names
    (`prose`), and nothing else. It takes the theme's background and text
-   colour, with a spread shadow of the same colour as its margin, so nothing
-   moves. A root in or around a message of the reader's own is not a
+   colour, with shadows of the same colour as its margin (0.875rem above and
+   below, 1.75rem to the sides), so nothing moves. A root in or around a message of the reader's own is not a
    surface. Somewhere to type inside a response (a draft the site lets the
    reader edit in place, a poll) does not make the response the site's: it is
    a unit of it (4). Where the adapter recognises no root, nothing is
@@ -158,7 +173,7 @@ decides everything:
    and every other kind, known or not, is a unit. What a response is made
    of is one decision (`partsOf` in the reader), read from the document's
    structure alone and asked for by everything that needs it: the colours of
-   a theme, direction, font and size, and where a bookmark can be saved. It
+   a theme, direction, font and size, and where a place can be saved. It
    is therefore the same with a reading theme and with Original appearance; a
    unit the reader found itself carries `data-readela-unit="found"` where it
    holds anything that could be taken for reading text. The reader notes on
@@ -193,12 +208,35 @@ or the browser's page colour where nothing is painted. It is measured again
 when the site changes its theme, and when the system changes between light
 and dark.
 
+### Text width
+
+Original, Narrow, Wide or Full, on the roots of response text (`prose`) and on
+nothing else. The site's column, the reader's own messages, the composer and
+every control stay where the site put them.
+
+- **Narrow** is the smaller of the site's width and 36rem. It needs nothing
+  measured.
+- **Wide** and **Full** go beyond the site's column evenly on both sides, up
+  to 60rem or as far as there is room, and never narrower than the site's own
+  width. The room is measured once for the conversation: the space between
+  whatever would cut the text off (every ancestor that clips, a sidebar beside
+  the region that scrolls), less 44px at each side. That margin holds the
+  site's own habit of setting a table up to 40px wider than its text. The room
+  is one custom property on the root element, so a response that arrives later
+  is laid out with it at once and nothing is measured for it again.
+- A root that is not in the conversation's column (text inside a card) is
+  noted (`data-readela-column="own"`) and keeps the site's width.
+- While Wide or Full is on, one `ResizeObserver` on the column's holder and on
+  the nearest ancestor that clips measures again when the space changes (a
+  smaller window, a sidebar opened). With Original or Narrow there is none.
+
 **Footprint in the page.** Only `data-readela-*` attributes, plus
 `--readela-*` custom properties in three places: on a list or quotation whose
 physical indentation has to be mirrored, on a rounded unit that keeps the
 site's presentation under a theme (its corner radii), and on the root element
 (the two measured site colours while a reading theme is on, the measured site
-font while Readela Sans is on). The attributes are on elements of the
+font while Readela Sans is on, the measured room while the text is set wide or
+full). The attributes are on elements of the
 conversation (one of them, `data-readela-token`, on what a site renders as
 inline code without a `code` element), on the root element, and, as the one
 mark outside the conversation, on the sidebar links of conversations that
@@ -326,6 +364,12 @@ pixels, or where a move no longer moves: a browser reports the region's size
 in whole pixels and its position in parts of one, so the two rarely agree
 exactly.
 
+**How it looks.** The saved block has a soft tint and a ribbon before it, the
+same shape its conversation has in the site's list; an approximate place has a
+broken ribbon. In a window narrower than 40rem the ribbon is smaller and
+stands closer to the text. Both are drawn outside the text box, so nothing
+moves.
+
 **Keeping it shown.** While a place is saved the mark is kept on its block: it
 is looked for again when its element is replaced, when the text in it changes,
 and when the conversation changes.
@@ -352,7 +396,7 @@ mark. A row is recognised in one of two ways:
   marks the row of the conversation shown (`rowShown`:
   `aria-current="page"`), and a one-way fingerprint of that row's address
   path is kept with the place (`r`). A row whose fingerprint a stored place
-  names is marked. The fingerprint is written when the reader bookmarks or
+  names is marked. The fingerprint is written when the reader saves or
   updates, and once more by itself when the list shows which row is this
   conversation's and the stored place names none or another: that row has to
   be the only one marked as shown, and has to be seen so on two looks half a
@@ -370,7 +414,7 @@ The reader may give each one a key in the browser's own shortcut settings;
 the browser stores the key, refuses combinations it does not allow and
 delivers the command. The background component passes it to the page in the
 active tab as one message, and the page does what the popup's button of
-that name does, through the same function. After a save the bookmarked
+that name does, through the same function. After a save the saved
 paragraph shows the brief emphasis once the place is stored, and after a
 return the paragraph returned to does. The page listens for no key of its
 own, and Readela adds no control of its own to a site's page.
@@ -380,7 +424,7 @@ own, and Readela adds no control of its own to a site's page.
 Readela is meant to stay switched on, so what it runs is kept to what a
 change needs:
 
-- **Off**, and **every aspect Original with nothing bookmarked**: nothing.
+- **Off**, and **every aspect Original with no saved place**: nothing.
   No observer, no timer, no listener; the content script waits for a change
   to what is stored.
 - **Otherwise**, three things keep it current, and a settled page runs
@@ -411,15 +455,19 @@ change needs:
     where the browser reports changes. While the page is out of view there
     is no beat; it is looked at once when it comes back.
   - *The stored preferences and places*, as they change.
+
+  With the text set wide or full, the browser also reports when the space
+  around the text changes; see "Text width". It reports nothing on a page
+  that keeps its size.
 - The stored places are held as an index by conversation, built when they
   change, so asking for this conversation's place costs the same with one
-  bookmark or a thousand.
+  place or a thousand.
 - A search for a place (Return) runs only on the reader's request and ends
   by itself.
 - The packaged fonts are fetched by the browser from the extension only when
   Readela Sans is on and text of that script, and in that style, is shown.
 - The background component runs only for a command or a change of the
-  stored bookmarks, and holds nothing between two.
+  stored places, and holds nothing between two.
 
 `docs/evidence/` records the measurements these statements rest on, and
 `test/perf/run.mjs` repeats them.
@@ -453,7 +501,12 @@ change needs:
   asks it to save for the browser's command. `tabs.query` for the active tab
   and `tabs.sendMessage` to a tab that runs this extension's content script
   need no permission. The content script answers only requests from this
-  extension, and each answer is given when it is true.
+  extension, and each answer is given when it is true. The first question
+  (`status`) is also answered with what the page holds. `reloadPage` reloads
+  the active tab when the reader presses the popup's button for it: Chrome
+  starts a content script only in a page loaded after the install, so a
+  conversation that was already open does not run Readela until then.
+  `tabs.reload` needs no permission.
 - `shortcut.js` names the three commands and what each asks of the page,
   reads the keys the browser holds for them (`commands.getAll`) and opens
   the browser's own shortcut settings:
@@ -464,8 +517,10 @@ change needs:
 ## Background component (`src/background/`)
 
 One file, `main.js`, built to `background.js`: a service worker in Chrome, a
-script that is not kept running in Firefox. It does two things, both for the
-bookmark.
+script that is not kept running in Firefox. It does two things for the saved
+place, and one thing once: when Readela is installed, and never after an
+update, it opens the first page (`welcome/welcome.html`, the extension's own)
+in a tab.
 
 It hears the commands, and passes a command to the tab the browser names (or
 the active tab of the window last in front) as the message the popup's button
@@ -473,8 +528,8 @@ of that name sends (`quick` for a save, which also shows the emphasis; `go`;
 `clear`). A tab that is not a supported page has no one to answer, and
 nothing happens.
 
-And it is the one writer of the stored bookmarks (DEC-144). A page that
-saves, updates or removes a bookmark, or learns which row of the site's list
+And it is the one writer of the stored places (DEC-144). A page that
+saves, updates or removes a place, or learns which row of the site's list
 a conversation is in, asks this component, which makes the change and
 answers once the browser has stored it. Changes asked for at the same moment
 by two tabs are made one after another, so neither is lost. What it accepts
@@ -492,53 +547,56 @@ though it may have been stored; the page then shows what is stored.
 
 ## UI (`src/ui/`)
 
-A popup of native controls: a switch, radio groups, buttons, one disclosure
-and one link. Each reading setting is a row, its name at the start and its
-choices at the end, in the order Appearance, Direction, Font, Text size, Line
-spacing; the row a reader sees as Direction is named Text direction to a
-screen reader. A selected choice has a fill and a border of its own and
-heavier text, at the size of the others; the keyboard focus is a separate
-ring in the accent colour. Under the name, one line says that settings apply
-at once and what Original means, and Help, closed until it is opened, says
-the rest. The popup reads and writes the shared preferences and sends the
-saved-place requests.
+Two pages of native controls, the popup and the page that opens once after
+install. `shared.css` holds the colours and the parts both use, `looks.js` the
+look buttons and the sample. The build puts the packaged fonts and
+`shared.css` before each page's own styles, in one file.
+
+**The popup** has three layers, so that the common act takes one tap:
+
+1. *A look.* Original, Comfort, Paper or Night. Each sets appearance, font,
+   text size, line spacing and text width together, and never direction, which
+   follows the language of the text and not the reader's taste. Above them a
+   sample in English and Persian shows the choice. It is an example, not text
+   of the page. A mix of the reader's own is named "Your mix"; a look that
+   replaces one can be undone while the popup is open.
+2. *Adjust*, closed until it is opened: one row for each aspect, in the order
+   Appearance, Direction, Font, Text size, Line spacing, Text width, its
+   choices beside its name and Original always first. The rows are radio
+   groups. A choice shown as a drawing has its name for a screen reader and as
+   a tooltip.
+3. *My place.* One button where the conversation has no place (Save my
+   place). Where it has one: Return to my place first, then Move here and
+   Remove. The buttons are shown only where they can do something. A line
+   under them says what an action did; one that did not do what was asked is
+   shown as a warning, with a sign before the words and a colour of its own.
+
+Under the name, one line says what Readela is doing on this page, from what
+the page answered. Where it is doing nothing, a card says why and what helps:
+open a conversation, reload the tab, or, where the replies are not recognised,
+that the site has probably changed, with a link to report it. The popup cannot
+read a tab's address, so it does not claim to know which site it is on. A page
+that is still loading is asked again for up to six seconds before anything is
+said to be missing.
+
+Help is a view of its own: what the choices mean, the keys the browser holds
+for the commands with the way to the browser's shortcut settings, how many
+conversations have a place, a link to report a problem, the publisher and the
+version. Where the browser reports no commands, nothing is said of them.
 
 The popup wears the appearance that is chosen: the Paper palette, the Night
-palette, or for Original the browser's own light or dark scheme. It is the
-one stored choice, read as it is; the popup has no setting of its own, and
-Off does not change it.
+palette, or for Original the browser's own light or dark scheme. Settings are
+stored as they are chosen, so nothing is said when that worked and only a
+failure is reported. A choice is never narrower than its word; where the text
+is much enlarged or the room very small, choices go on to a second line whole.
+At the browser's ordinary zoom the popup is shown whole in each of its views.
 
-The bookmark is a row like the others. Its first button reads Save place
-where this conversation has none and Update where it has one; Return and
-Remove are available only then. Under the buttons one line says what holds
-for this conversation, until an action has something of its own to say; a
-result that means the action did not do what was asked is shown as a
-warning, with a sign before the words and a colour of its own. At the end
-of that line, as secondary information, is the number of conversations that
-have a bookmark, on both sites together and read from what is stored. Under
-it the shortcuts are a part of their own: its name, beside it the control
-that opens the browser's shortcut settings, and each key the browser holds
-as a pair in two columns, the action and its key exactly as the browser
-gives it; "Not set" where none is assigned, and nothing at all where the
-browser reports nothing.
+**The first page** asks for a look, shows the same sample larger, and links to
+the two sites. A choice there is stored like one made in the popup. It says
+that a conversation already open has to be reloaded once.
 
-The rows are sized from the width the content really has. A popup that
-scrolls, as it does with Help open, loses a scrollbar's width, which a rule
-written for the popup's own width does not see; the rows then give up a
-little room at the sides and keep their shape. A choice is never narrower
-than its word, so no word breaks; where the text is much enlarged or the
-room very small, choices go on to a second line whole, four of them two by
-two. The rules for little room do not apply in a room narrower than 120
-pixels: a browser that sizes a popup to its content starts from such a
-room, and a tall layout there makes it open the popup wider than its
-content.
-
-What a change of settings or Reset has to say is said under the settings
-rows: nothing where a change was stored, that the settings were reset, or
-that a change could not be saved. The footer holds Reset settings, the
-publisher and the version, and is never a place for a message. The link to
-the publisher's site is an ordinary link that opens a new tab; nothing is
-requested until it is followed.
+The links in both pages are ordinary links; nothing is requested until one is
+followed.
 
 ## Packaged fonts
 
@@ -594,10 +652,10 @@ conversation region.
 
 ## Build
 
-`scripts/build.mjs` bundles the content script, the popup script and the
-background component into classic scripts (content scripts cannot be ES
-modules), writes `content.css` from
-`style.js`, copies static files, the fonts and their licences, and merges the
+`scripts/build.mjs` bundles the content script, the background component and
+the scripts of the two pages into classic scripts (content scripts cannot be
+ES modules), writes `content.css` from `style.js` and a style file for each
+page, copies static files, the fonts and their licences, and merges the
 manifest. Output is not minified. `scripts/lib/zip.mjs` writes deterministic
 archives.
 

@@ -3,8 +3,9 @@
 The reusable engineering baseline this project follows has no rule for
 browser-extension permissions or privacy, so the controls below are
 project-local. They are requirements on every change, not a description of one
-release. The feature the reader knows as a bookmark is called the saved place
-here and in the code.
+release. The feature the reader knows as "my place" (a bookmark, up to version
+0.4.0) is called the saved place here and in the code; the word bookmark below
+means the same.
 
 ## Permissions requested
 
@@ -32,7 +33,7 @@ installation, without a separate prompt for each site.
 | Manifest entry | Why it is needed | Effect and limit |
 | --- | --- | --- |
 | `commands`: `bookmark`, `bookmark-return` and `bookmark-remove`, each with a description and no `suggested_key` | Three commands the reader may give a key in the browser's own shortcut settings: save or update the bookmark, return to it, remove it. | They are not a permission and cause no install prompt. None has a key unless the reader assigns one; the browser stores the keys, refuses what it does not allow and delivers the commands. Readela ships no default key, records no key and listens for none in the page. A test fails if a key is suggested or another command appears. Firefox for Android offers no commands; there the background component listens only for requests to change the stored bookmarks, and the popup hides what it says about shortcuts. |
-| `background`: one file, `background.js` (a service worker in Chrome, a script that is not kept running in Firefox) | A command is delivered to an extension's background, not to a page; the file passes it on to the page in the active tab. And the browser's storage has no transaction, so the bookmarks are written in one place only: a page asks this file for a change, and it makes the changes one after another. | It listens for the commands and for requests to change the stored bookmarks, from this extension only. It passes a command on as the request the popup's button of that name makes. It makes a change against what is stored at that moment and answers once the browser has stored it. It keeps nothing between two changes but their order, sets no timer, makes no request and uses no permission beyond `storage`; the browser starts it for a command or a request and lets it go. What it writes is the same object, in the same form, that the page wrote before: fingerprints and positions, never text. It reaches a tab only through the message described below, which a page answers only if it runs this extension's content script. A test fails if it gains a timer, a network call, a use of storage of its own or anything kept between changes. |
+| `background`: one file, `background.js` (a service worker in Chrome, a script that is not kept running in Firefox) | A command is delivered to an extension's background, not to a page; the file passes it on to the page in the active tab. And the browser's storage has no transaction, so the bookmarks are written in one place only: a page asks this file for a change, and it makes the changes one after another. | It listens for the commands and for requests to change the stored bookmarks, from this extension only. It passes a command on as the request the popup's button of that name makes. It makes a change against what is stored at that moment and answers once the browser has stored it. Once, when the extension is installed and never after an update, it opens one page of the extension's own (`welcome/welcome.html`) in a tab, with `tabs.create`, which needs no permission. It keeps nothing between two changes but their order, sets no timer, makes no request and uses no permission beyond `storage`; the browser starts it for a command, a request or the installation and lets it go. What it writes is the same object, in the same form, that the page wrote before: fingerprints and positions, never text. It reaches a tab only through the message described below, which a page answers only if it runs this extension's content script. A test fails if it gains a timer, a network call, a use of storage of its own or anything kept between changes. |
 | `web_accessible_resources`: `fonts/Vazirmatn-NL-wght.woff2`, `fonts/InterVariable.woff2` and `fonts/InterVariable-Italic.woff2`, for `https://chatgpt.com/*` and `https://claude.ai/*` | A page can use a font from the extension only if the file is web-accessible. These are the packaged fonts of Readela Sans. | It is not a permission and causes no install prompt. Those two sites, and no other, can request these three files; like the presentation attributes, that lets them notice that Readela is installed. The files are public fonts and reveal nothing about the reader. A test fails if any other resource or host is listed. |
 
 ## Messages between the extension's own pages and a page
@@ -51,6 +52,12 @@ permission neither can read a tab's address or title, and neither needs to. A
 message carries one word. The answer carries a status word and the name of the
 supported site, and is given when it is true: a place is reported as saved
 once the browser has stored it, and as reached once it is seen in view. The
+answer to the first question also carries one word for what Readela finds to
+read on the page: replies, a page that is no conversation, a page still
+loading, only some text, or nothing. It holds none of the text. The popup has
+one button that reloads the active tab, with `tabs.reload`, which needs no
+permission; a page opened before the installation runs Readela only after
+that. It reloads only when the reader presses it. The
 content script ignores messages that do not come from this extension. Settings
 are never sent this way. The number of saved places the popup shows is read by
 the popup from the extension's own storage, not from a page.
@@ -75,9 +82,9 @@ the popup from the extension's own storage, not from a page.
   key, and the popup has no field that takes one. A search for a place stops
   when the reader presses any key, without looking at which.
 - **Stored — preferences:** one object under the key `readela.preferences` —
-  on/off, direction mode, reading theme, font, size, spacing and a format
-  version. Unknown fields are dropped before saving. The same object serves
-  both sites.
+  on/off, direction mode, reading theme, font, size, spacing, text width and a
+  format version. A look is stored as the settings it stands for. Unknown
+  fields are dropped before saving. The same object serves both sites.
 - **Stored — saved places:** one object under the key `readela.marks` with a
   format version (2), written when the reader bookmarks, updates or removes,
   and in the one case described below: at most 1000 places, one per
@@ -125,10 +132,12 @@ the popup from the extension's own storage, not from a page.
 
 1. No network API in shipped code (`fetch`, `XMLHttpRequest`, `WebSocket`,
    `sendBeacon`, `EventSource`), and no address other than the match patterns
-   and the publisher's address `https://amir42.com`, which appears twice: as
-   the homepage in the manifest metadata and as one link in the popup. The
-   link is an ordinary link that opens a new tab when the reader follows it;
-   opening the popup requests nothing.
+   and those of ordinary links: the publisher's address `https://amir42.com`
+   (also the homepage in the manifest metadata), the project's public issue
+   page `https://github.com/amir42com/readela/issues`, and the two supported
+   sites. The links are in the popup and on the page that opens after the
+   installation. Nothing is requested until the reader follows one, and a link
+   carries nothing about the reader or the page.
 2. No remote or dynamic code: no `eval`, `new Function`, remote script or
    remote stylesheet. All code and styles are packaged files.
 3. No unsafe HTML insertion: no `innerHTML`, `outerHTML`,
@@ -136,7 +145,8 @@ the popup from the extension's own storage, not from a page.
    page. The page is changed only through `data-readela-*` attributes and
    `--readela-*` custom properties (on a mirrored list or quotation, on a
    rounded unit that keeps the site's presentation under a reading theme, and
-   on the root element while a reading theme or Readela Sans is on).
+   on the root element while a reading theme or Readela Sans is on or the text
+   is set wide or full).
 4. Text nodes and page-owned attributes are never written. The site's own
    theme setting and preferences are never changed.
 5. Editable fields — the composer, text areas, inputs and anything
@@ -160,8 +170,10 @@ the popup from the extension's own storage, not from a page.
    and hears a change of address from the browser; only where the browser
    does not report one (Firefox before version 147) does it compare the
    address with the one last seen once a second, while the page is in view.
-   What is typed into an editable field is dropped unread as it arrives. The measurements behind this are in the dated
-   evidence, and `test/perf/run.mjs` repeats them.
+   What is typed into an editable field is dropped unread as it arrives. While
+   the text is set wide or full, the browser also reports a change of the space
+   around it. The measurements behind this are in the dated evidence, and
+   `test/perf/run.mjs` repeats them.
 10. Readela scrolls the page only when the reader chooses Return, and only the
    conversation's own scrolling region. It scrolls to a place it trusts. Where
    the response the place is in is not on the page, it may first search that
@@ -198,7 +210,7 @@ the popup from the extension's own storage, not from a page.
   and creates no element,
   the web-accessible resources (the packaged fonts and nothing else), the
   exclusion of editable fields and the application shell on every site, and
-  that the popup names the one outside address as a plain link; `test/page/style.test.mjs` checks that the
+  that the extension's pages name no outside address but the ones above, as plain links; `test/page/style.test.mjs` checks that the
   stylesheet names only the packaged fonts, that every rule is keyed on a
   Readela mark, that a row of the site's lists gets a bookmark and nothing
   else, and that no rule for reading text reaches into a unit that stays the
