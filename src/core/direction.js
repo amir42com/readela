@@ -49,7 +49,7 @@ function shapeSays(counts, context) {
  *   a measurement; one without a shape is decided by its share of words alone
  * @param {object} [around]
  * @param {"rtl" | "ltr" | null} [around.context] direction of the text around the block
- * @param {object[] | null} [around.parts] measurements of the items of a list.
+ * @param {{ rtl: number, ltr: number }[] | null} [around.parts] measurements of the items of a list.
  *   A list is one unit, and where its words leave it in doubt its items
  *   decide: each is a sentence of its own.
  * @returns {"rtl" | "ltr" | "neutral"} `neutral` when the text has no words
@@ -77,7 +77,7 @@ export function decideDirection(counts, { context = null, parts = null } = {}) {
  *   preference; `page` leaves every block to the page
  * @param {"rtl" | "ltr" | null} [input.context] direction of the enclosing content,
  *   used when the block itself is neutral or in doubt
- * @param {object[] | null} [input.parts] measurements of a list's items
+ * @param {{ rtl: number, ltr: number }[] | null} [input.parts] measurements of a list's items
  * @returns {"rtl" | "ltr" | null} `null` leaves the page's own presentation alone
  */
 export function resolveDirection({ counts, mode, context = null, parts = null }) {

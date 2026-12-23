@@ -52,14 +52,3 @@ export function measureScripts(text) {
   }
   return counts;
 }
-
-/**
- * Add two measurements: the words of both. The sum has no shape.
- *
- * @param {{ rtl: number, ltr: number }} a
- * @param {{ rtl: number, ltr: number }} b
- * @returns {{ rtl: number, ltr: number }}
- */
-export function addCounts(a, b) {
-  return { rtl: a.rtl + b.rtl, ltr: a.ltr + b.ltr };
-}

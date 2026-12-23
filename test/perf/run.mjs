@@ -31,6 +31,7 @@
 //   --every <s>         reuse: how often the processes are read (default 5)
 //   --diagnostic        reuse: force a collection before every memory dump (not a natural run)
 //   --only a,b          only the cases with these names
+//   --check             work: fail when the extension takes more than its limits (see LIMITS)
 //   --out <file>        where the results go (default test-results/perf-<suite>-<label>.json)
 //
 // Firefox offers no trace this script can read, so there the processor time
@@ -773,6 +774,37 @@ async function idle() {
 // ---------------------------------------------------------------------------
 // work: what a page and a reader do
 
+// The most the extension's own code may take in the page, in milliseconds: in
+// all, and in its longest call. On 2026-12-23 the most measured was less than a
+// quarter of each, so a slower or busier machine passes and a change
+// that makes Readela several times dearer does not. They catch a mistake; the
+// matched runs before and after a change are what compares two builds.
+const LIMITS = {
+  "streaming 10s": { total: 400, longest: 25 },
+  "after streaming 5s": { total: 5, longest: 5 },
+  "typing 8s": { total: 40, longest: 10 },
+  "sidebar churn 8s": { total: 100, longest: 15 },
+  "scrolling 6s": { total: 20, longest: 10 },
+  "navigating x6": { total: 1000, longest: 130 },
+  "settings x10": { total: 60, longest: 15 },
+  "bookmark, return, update, remove x3": { total: 100, longest: 15 },
+  "back to idle 5s": { total: 10, longest: 5 },
+};
+
+function checkLimits() {
+  const over = [];
+  for (const [test, limit] of Object.entries(LIMITS)) {
+    const measured = rows.filter((row) => row.test === test && row.state !== "baseline");
+    if (measured.length === 0) over.push(`${test}: not measured`);
+    for (const { site, state, extensionMs, extensionLongestMs } of measured) {
+      if (!(extensionMs <= limit.total)) over.push(`${site}, ${state}, ${test}: ${extensionMs} ms in all, the limit is ${limit.total}`);
+      if (!(extensionLongestMs <= limit.longest)) over.push(`${site}, ${state}, ${test}: ${extensionLongestMs} ms in one call, the limit is ${limit.longest}`);
+    }
+  }
+  console.log(over.length === 0 ? "\nwithin every limit" : `\nover the limits:\n  ${over.join("\n  ")}`);
+  if (over.length > 0) process.exitCode = 1;
+}
+
 async function work() {
   const repeat = Number(option("--repeat", 3));
   const cases = [];
@@ -861,6 +893,7 @@ async function work() {
     }
   });
   finish({ repeat });
+  if (process.argv.includes("--check")) checkLimits();
 }
 
 // ---------------------------------------------------------------------------

@@ -147,7 +147,7 @@ const TEXT = 3;
 /**
  * @param {object} options
  * @param {Document} options.document
- * @param {object} options.site a site adapter; see `sites/index.js` for the contract
+ * @param {import("./sites/index.js").Site} options.site a site adapter; see `sites/index.js` for the contract
  * @param {() => boolean} [options.isAlive] returns false once the extension
  *   that owns this reader is gone; the reader then removes its footprint.
  * @param {(request: object) => Promise<object>} [options.store] asks for a
@@ -259,14 +259,14 @@ export function createReader({
     // words: their text is then what the browser gives for them, in one piece.
     if (element.querySelector(`${skip}, ${WORD_BOUNDARIES}`) === null) return element.textContent;
     const walker = document.createTreeWalker(element, view.NodeFilter.SHOW_ELEMENT | view.NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
+      acceptNode(/** @type {any} */ node) {
         if (node.nodeType === TEXT) return view.NodeFilter.FILTER_ACCEPT;
         if (node.matches(skip)) return view.NodeFilter.FILTER_REJECT;
         return node.matches(WORD_BOUNDARIES) ? view.NodeFilter.FILTER_ACCEPT : view.NodeFilter.FILTER_SKIP;
       },
     });
     let text = "";
-    while (walker.nextNode()) text += walker.currentNode.nodeType === TEXT ? walker.currentNode.data : " ";
+    while (walker.nextNode()) text += walker.currentNode.nodeType === TEXT ? /** @type {Text} */ (walker.currentNode).data : " ";
     return text;
   }
 
@@ -299,6 +299,7 @@ export function createReader({
       if (owner && !owner.matches("blockquote")) return owner.getAttribute(MARK.dir);
     }
 
+    /** @type {{ rtl: number, ltr: number }} */
     let counts = measureScripts(textOf(element, skip));
     let parts = null;
     if (element.matches(LISTS)) {
@@ -488,7 +489,7 @@ export function createReader({
   function showsText(element) {
     const walker = document.createTreeWalker(element, view.NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
-      if (walker.currentNode.data.trim() !== "") return true;
+      if (/** @type {Text} */ (walker.currentNode).data.trim() !== "") return true;
     }
     return false;
   }
@@ -940,13 +941,13 @@ export function createReader({
       const scope = scopeElement();
       const content = [site.prose, site.user].filter(Boolean).join(", ");
       const shell = document.createTreeWalker(document.body, view.NodeFilter.SHOW_ELEMENT, {
-        acceptNode(element) {
+        acceptNode(/** @type {Element} */ element) {
           if (content !== "" && element.matches(content)) return view.NodeFilter.FILTER_REJECT;
           if (element !== scope && element.matches(site.scope) && !element.contains(scope)) return view.NodeFilter.FILTER_REJECT;
           return view.NodeFilter.FILTER_ACCEPT;
         },
       });
-      for (let element = shell.nextNode(); element !== null; element = shell.nextNode()) {
+      for (let element = /** @type {HTMLElement | null} */ (shell.nextNode()); element !== null; element = /** @type {HTMLElement | null} */ (shell.nextNode())) {
         const box = element.getBoundingClientRect();
         if (box.height < 4 || box.height > height * COVER_SHARE || box.width < width * 0.3) continue;
         if (box.right <= frame.left + 16 || box.left >= frame.right - 16) continue;
@@ -1436,7 +1437,7 @@ export function createReader({
     // The row of this conversation in the site's list, where its address
     // does not say so itself; one that was known is kept until another is seen.
     const row = ownRow() ?? saved.byKey.get(key)?.r ?? null;
-    if (row !== null) record.r = row;
+    if (row !== null) /** @type {{ r?: string }} */ (record).r = row;
 
     search?.stop();
     let stored;

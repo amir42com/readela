@@ -4,6 +4,7 @@
 // versions). Under Manifest V3 both return promises from the storage calls
 // used here.
 
+/** @type {typeof chrome & { commands?: { openShortcutSettings?: () => Promise<void> } }} */
 export const api = globalThis.browser ?? globalThis.chrome;
 
 /** False once the extension has been disabled, removed or reloaded under a running page. */

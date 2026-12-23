@@ -53,6 +53,7 @@ export async function changeMarks(change, area = api.storage.local) {
  * @returns {(request: unknown) => Promise<ReturnType<typeof normalizeMarks>>}
  */
 export function createMarkWriter(area = api.storage.local) {
+  /** @type {Promise<unknown>} */
   let last = Promise.resolve();
   return (request) => {
     const change = changeFor(request);

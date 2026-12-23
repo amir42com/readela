@@ -94,9 +94,22 @@ function packageFor(browser, directory) {
   console.log(`${path.relative(root, file)}  sha256 ${digest}`);
 }
 
+// What a page has to read before Readela can work, and what the popup has to.
+// Past a limit the build fails: raise it knowingly, with the reason in the
+// commit, or make the file smaller.
+const SIZE_LIMITS = { "content.js": 100_000, "content.css": 20_000, "background.js": 15_000, "popup/popup.js": 35_000 };
+
+function checkSizes(directory) {
+  for (const [file, limit] of Object.entries(SIZE_LIMITS)) {
+    const { size } = statSync(path.join(directory, file));
+    if (size > limit) throw new Error(`${path.relative(root, path.join(directory, file))} is ${size} bytes, the limit is ${limit}`);
+  }
+}
+
 const withPackages = process.argv.includes("--package");
 for (const browser of BROWSERS) {
   const directory = await buildFor(browser);
+  checkSizes(directory);
   console.log(`built ${path.relative(root, directory)}`);
   if (withPackages) packageFor(browser, directory);
 }
