@@ -171,7 +171,13 @@ async function firstPage(browser) {
       // Firefox's automation protocol does not report the address of a tab
       // that has moved into the extension's process, so the page is asked.
       const address = await page.evaluate(() => location.href).catch(() => "");
-      if (address.endsWith("/welcome/welcome.html")) return page;
+      if (!address.endsWith("/welcome/welcome.html")) continue;
+      // It is given back once it has read the settings. Firefox 162 keeps the
+      // storage listener of an extension page that is closed while its first
+      // one is still being added, and that listener then stops every later
+      // page of the extension from hearing a change.
+      await page.waitForFunction(() => document.querySelector('[data-look][aria-pressed="true"]') !== null, { timeout: 15000, polling: 50 });
+      return page;
     }
     await sleep(100);
   }
