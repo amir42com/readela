@@ -233,15 +233,56 @@ The images are in `docs/store-images/fa/` and `docs/store-images/ar/`, five of
 1280x800 each, uploaded in the order of their numbers. Text direction comes
 first: it is what a reader of these languages meets first. Only the Chrome Web
 Store takes images for a language. Firefox Add-ons shows one set to everyone,
-with a caption in each language:
+with a caption in each language.
+
+#### The Persian text for Firefox Add-ons
+
+Firefox Add-ons removes the zero-width non-joiner (U+200C) from saved text, so
+the Persian blocks above come out there with words run together. The page
+there gets this text, which says the same and is written without that
+character. The Chrome Web Store gets the blocks above.
+
+Summary:
+
+```text
+پاسخهای بلند ChatGPT و Claude را راحت بخوانید: متن فارسی راست چین و درست، فونت خوانا، رنگهای آرام و متن پهنتر.
+```
+
+Description:
+
+```text
+پاسخهای بلند ChatGPT و Claude، راحت برای خواندن.
+
+Readela ظاهر متن را تغییر میدهد، نه محتوای آن را.
+
+- یک ظاهر انتخاب کنید: Comfort، Paper یا Night. با یک کلیک، فونت، اندازه متن، فاصله و رنگها تنظیم میشوند.
+- به سلیقه خودتان تنظیم کنید: پهنای متن، اندازه، فاصله خطها، فونت و رنگها را جداگانه تغییر دهید.
+- متن راست چین و درست: فارسی، عربی و عبری در جهت درست خوانده میشوند، حتی در کنار انگلیسی.
+- جای خود را نگه دارید: جایی را که خواندن را متوقف کردید ذخیره کنید و با یک کلیک به آن برگردید.
+- افزونه را خاموش کنید تا صفحه به حالت عادی برگردد.
+
+حریم خصوصی
+
+- همه کارها در مرورگر خودتان انجام میشود. بدون حساب کاربری، بدون تبلیغ، بدون ردیابی.
+- Readela برای انجام کارش گفتگو را در صفحه میخواند. آن را هرگز جایی نمیفرستد و نگه نمیدارد.
+- فقط تنظیمات و جاهای ذخیره شده شما، روی دستگاه خودتان، نگه داشته میشوند. در جای ذخیره شده هیچ بخشی از متن شما نیست.
+
+روی chatgpt.com و claude.ai کار میکند، در کروم، فایرفاکس و فایرفاکس اندروید. پنجره تنظیمات افزونه به زبان انگلیسی است.
+
+رایگان و متن باز: github.com/amir42com/readela
+
+Readela یک پروژه مستقل است و به OpenAI یا Anthropic وابسته نیست.
+```
+
+Captions:
 
 | Image on Firefox Add-ons | Caption in Persian |
 | --- | --- |
 | `01-comfortable-reading.png` | یک پاسخ بلند با ظاهر Paper، کنار پنجره Readela. |
 | `02-before-and-after.png` | همان پاسخ، بدون Readela و با ظاهر Paper. |
-| `03-night-and-settings.png` | ظاهر Night، با همه تنظیم‌ها در پنجره Readela. |
+| `03-night-and-settings.png` | ظاهر Night، با همه تنظیمات در پنجره Readela. |
 | `04-text-direction.png` | متن فارسی و عربی بدون Readela، و با جهت خودکار. |
-| `05-my-place.png` | یک جای ذخیره‌شده، و بازگشت به آن با یک کلیک. |
+| `05-my-place.png` | یک جای ذخیره شده، و بازگشت به آن با یک کلیک. |
 
 ### Permission justification (shared wording)
 
@@ -452,8 +493,8 @@ conversation text in the page and passes it on to no one; what the site
 itself does with a conversation is the site's.
 
 For the Persian text, choose Persian in the list of languages of the edit
-form, then enter the Summary, the Description and the five captions of the
-Persian and Arabic part above. The English fields are not touched. AMO has no
+form, then enter the text and the five captions under "The Persian text for
+Firefox Add-ons" above. The English fields are not touched. AMO has no
 Arabic: it is not among the languages of the site.
 
 ### Source code submission
