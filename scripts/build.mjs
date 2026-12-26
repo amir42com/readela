@@ -67,6 +67,8 @@ async function buildFor(browser) {
     writeFileSync(path.join(output, name, `${name}.css`), shared + text(`${name}.css`));
   }
   cpSync(path.join(source, "icons"), path.join(output, "icons"), { recursive: true });
+  // The manifest description in each language a store page is written in.
+  cpSync(path.join(source, "_locales"), path.join(output, "_locales"), { recursive: true });
   // The packaged fonts with their licences; the notes about them stay in the source.
   mkdirSync(path.join(output, "fonts"));
   for (const file of new Set([...BUNDLED_FONTS.map((font) => font.file), ...FONT_LICENCES])) {

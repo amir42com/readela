@@ -2,6 +2,9 @@
 //
 //   node scripts/store-images.mjs            writes docs/store-images/
 //                                            and dist/store-images/ (checks)
+//   node scripts/store-images.mjs fa         the same for the Persian store
+//   node scripts/store-images.mjs ar         page, or the Arabic one, in a
+//                                            folder of that name in each
 //
 // The built Chrome extension (dist/chrome) is installed into a fresh temporary
 // Chrome profile, the synthetic pages of scripts/lib/store-pages.mjs are
@@ -29,16 +32,20 @@ import { fileURLToPath } from "node:url";
 
 import puppeteer from "puppeteer-core";
 
-import { PAGES } from "./lib/store-pages.mjs";
+import { PAGES, URLS } from "./lib/store-pages.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const output = path.join(root, "docs", "store-images");
-const checks = path.join(root, "dist", "store-images");
+const language = process.argv[2] ?? "en";
+if (!Object.hasOwn(PAGES, language)) throw new Error(`no listing pages in "${language}"; there are ${Object.keys(PAGES).join(", ")}`);
+const folder = language === "en" ? "" : language;
+const output = path.join(root, "docs", "store-images", folder);
+const checks = path.join(root, "dist", "store-images", folder);
 const read = (file) => readFileSync(path.join(root, file));
 const { version } = JSON.parse(read("package.json").toString("utf8"));
 const icon = read("src/icons/icon-128.png").toString("base64");
 // The frames are set in the font the extension itself ships.
 const inter = read("src/fonts/InterVariable.woff2").toString("base64");
+const vazirmatn = read("src/fonts/Vazirmatn-NL-wght.woff2").toString("base64");
 
 const SCREENSHOT = { width: 1280, height: 800 }; // Chrome Web Store screenshot size
 const TILE = { width: 440, height: 280 }; // Chrome Web Store small promotional tile
@@ -81,7 +88,7 @@ mkdirSync(checks, { recursive: true });
 const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless: true, pipe: true, enableExtensions: true, protocolTimeout: 30_000 });
 const id = await browser.installExtension(extensionPath);
 const popupUrl = `chrome-extension://${id}/popup/popup.html`;
-const served = Object.fromEntries(Object.values(PAGES).map(({ url, html }) => [url, html]));
+const served = Object.fromEntries(Object.entries(URLS).map(([name, url]) => [url, PAGES[language][name]]));
 const refused = [];
 
 // Serves the listing pages and lets a page take the extension's own files
@@ -159,7 +166,7 @@ const facts = (page) =>
 // has done with it what those settings ask.
 async function show(name, { width, height, scheme = "light", settings }) {
   await choose(settings);
-  const page = await open(PAGES[name].url, { width, height, scale: SCALE, scheme });
+  const page = await open(URLS[name], { width, height, scale: SCALE, scheme });
   const wanted = { ...ORIGINAL, ...settings };
   const off = wanted.enabled === false;
   await until(
@@ -256,15 +263,53 @@ async function savePlace(page, scheme) {
 // ---------------------------------------------------------------------------
 // The frame.
 
+// What the frame says in each language. In Persian and Arabic the frame reads
+// from right to left, so the first of two captures is on the right. The name
+// of an image starts with its place in the order of upload.
+const FRAMES = {
+  en: {
+    footer: `Example text on a test page shaped like the supported sites, as the Readela ${version} extension shows it.`,
+    without: "Without Readela",
+    comfort: { file: "01-comfortable-reading.png", heading: "Long answers, easy to read", line: "One tap gives ChatGPT and Claude calm colours, a clear font and more space." },
+    typeface: { file: "02-before-and-after.png", heading: "The same answer, before and after", line: "Left: the page as it is. Right: Paper, one of the four looks.", label: "Paper look" },
+    night: { file: "03-night-and-settings.png", heading: "Night, and every detail your way", line: "Set the text size, spacing, width, font and direction. Each one can go back to Original." },
+    direction: { file: "04-text-direction.png", heading: "Right-to-left text, done right", line: "Each paragraph reads in its own direction, even when languages mix.", label: "Direction: Auto" },
+    bookmark: { file: "05-my-place.png", heading: "Stop now, carry on later", line: "Save your place in a long answer and return to it with one tap." },
+  },
+  fa: {
+    footer: `متن نمونه در صفحه‌ای آزمایشی شبیه سایت‌های پشتیبانی‌شده، همان‌طور که افزونه Readela نسخه ${version} نشان می‌دهد. پنجره افزونه به زبان انگلیسی است.`,
+    without: "بدون Readela",
+    direction: { file: "01-text-direction.png", heading: "متن راست‌چین، درست و خوانا", line: "هر پاراگراف در جهت خودش خوانده می‌شود، حتی وقتی فارسی و انگلیسی با هم می‌آیند.", label: "جهت خودکار (Auto)" },
+    comfort: { file: "02-comfortable-reading.png", heading: "پاسخ‌های بلند، راحت برای خواندن", line: "با یک کلیک، رنگ‌های آرام، فونت خوانا و فضای بیشتر در ChatGPT و Claude." },
+    typeface: { file: "03-before-and-after.png", heading: "همان پاسخ، قبل و بعد", line: "راست: صفحه به شکل اصلی. چپ: Paper، یکی از چهار ظاهر.", label: "ظاهر Paper" },
+    night: { file: "04-night-and-settings.png", heading: "حالت Night، با تنظیم دلخواه شما", line: "اندازه متن، فاصله خط‌ها، پهنا، فونت و جهت را تنظیم کنید. هر کدام به Original برمی‌گردد." },
+    bookmark: { file: "05-my-place.png", heading: "هر جا ماندید، از همان‌جا ادامه دهید", line: "جای خود را در یک پاسخ بلند ذخیره کنید و با یک کلیک به آن برگردید." },
+  },
+  ar: {
+    footer: `نص تجريبي في صفحة اختبار تشبه المواقع المدعومة، كما تعرضه إضافة Readela بالإصدار ${version}. نافذة الإضافة باللغة الإنجليزية.`,
+    without: "بدون Readela",
+    direction: { file: "01-text-direction.png", heading: "نص من اليمين إلى اليسار، كما ينبغي", line: "تُقرأ كل فقرة في اتجاهها، حتى عندما تمتزج العربية بالإنجليزية.", label: "الاتجاه التلقائي (Auto)" },
+    comfort: { file: "02-comfortable-reading.png", heading: "إجابات طويلة، سهلة القراءة", line: "نقرة واحدة تمنح ChatGPT وClaude ألوانًا هادئة وخطًا واضحًا ومساحة أكبر." },
+    typeface: { file: "03-before-and-after.png", heading: "الإجابة نفسها، قبل وبعد", line: "اليمين: الصفحة كما هي. اليسار: Paper، أحد المظاهر الأربعة.", label: "مظهر Paper" },
+    night: { file: "04-night-and-settings.png", heading: "وضع Night، وكل التفاصيل كما تحب", line: "اضبط حجم النص والتباعد والعرض والخط والاتجاه، ويمكن إعادة كل منها إلى Original." },
+    bookmark: { file: "05-my-place.png", heading: "توقّف الآن، وأكمل لاحقًا", line: "احفظ موضعك في إجابة طويلة وعد إليه بنقرة واحدة." },
+  },
+};
+const words = FRAMES[language];
+const title = (name) => ({ heading: words[name].heading, line: words[name].line });
+
 const HEAD = '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,">';
 const FRAME_STYLE = `
   @font-face { font-family: "Frame"; src: url(data:font/woff2;base64,${inter}) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Frame Arabic"; src: url(data:font/woff2;base64,${vazirmatn}) format("woff2"); font-weight: 100 900; }
   html, body { margin: 0; width: ${SCREENSHOT.width}px; height: ${SCREENSHOT.height}px; overflow: hidden; }
-  body { background: #e6edf6; color: #10233b; font-family: "Frame", system-ui, sans-serif; }
+  body { background: #e6edf6; color: #10233b; font-family: "Frame", "Frame Arabic", system-ui, sans-serif; }
   body.dark { background: #0f1b2d; color: #f1f5fb; }
   header { position: absolute; left: ${MARGIN}px; right: ${MARGIN}px; top: 26px; height: 88px; display: flex; align-items: center; gap: 20px; }
   header img { flex: none; width: 64px; height: 64px; }
   h1 { margin: 0; font-size: 42px; line-height: 50px; font-weight: 650; letter-spacing: -0.012em; white-space: nowrap; }
+  /* Letter spacing would pull the joined letters of the Arabic script apart. */
+  [dir="rtl"] h1 { letter-spacing: 0; }
   header p { margin: 2px 0 0; font-size: 22px; line-height: 30px; color: #40546e; white-space: nowrap; }
   .dark header p { color: #b3c2d6; }
   .room { position: absolute; left: ${MARGIN}px; top: ${ROOM.top}px; width: ${ROOM.width}px; height: ${ROOM.height}px; display: flex; gap: ${GAP}px; align-items: flex-start; }
@@ -293,10 +338,10 @@ async function frame({ heading, line, dark = false, parts }) {
     })
     .join("");
   const html = `${HEAD}<style>${FRAME_STYLE}</style>
-<body${dark ? ' class="dark"' : ""}>
+<body${dark ? ' class="dark"' : ""} dir="${language === "en" ? "ltr" : "rtl"}">
 <header><img src="data:image/png;base64,${icon}" alt=""><div><h1>${heading}</h1><p>${line}</p></div></header>
 <div class="room">${body}</div>
-<footer>Example text on a test page shaped like the supported sites, as the Readela ${version} extension shows it.</footer>`;
+<footer>${words.footer}</footer>`;
   const page = await open("https://frame.readela.test/", { ...SCREENSHOT, html });
   await page.evaluate(() => document.fonts.ready);
   const fits = await page.evaluate(() => {
@@ -326,8 +371,9 @@ async function save(name, buffer, size, about) {
   // 24-bit colour without transparency, which the Chrome Web Store asks for.
   assert.deepEqual({ depth: form.depth, colourType: form.colourType }, { depth: 8, colourType: 2 }, `${name} is an opaque 24-bit image`);
   writeFileSync(path.join(output, name), buffer);
-  record.push({ file: `docs/store-images/${name}`, ...size, sha256: createHash("sha256").update(buffer).digest("hex"), ...about });
-  console.log(`wrote docs/store-images/${name}`);
+  const file = path.relative(root, path.join(output, name)).split(path.sep).join("/");
+  record.push({ file, ...size, sha256: createHash("sha256").update(buffer).digest("hex"), ...about });
+  console.log(`wrote ${file}`);
 }
 
 const whole = { width: Math.round(ROOM.width / SCALE), height: Math.round(ROOM.height / SCALE) };
@@ -347,14 +393,13 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   const { shot: popupShot, state } = await capturePopup("light", await tabOfPage(), settings);
   await page.close();
   await save(
-    "01-comfortable-reading.png",
+    words.comfort.file,
     await frame({
-      heading: "Long answers, easy to read",
-      line: "One tap gives ChatGPT and Claude calm colours, a clear font and more space.",
+      ...title("comfort"),
       parts: [{ shot }, { shot: popupShot }],
     }),
     SCREENSHOT,
-    { page: PAGES.comfort.url, settings, seen, popup: state },
+    { page: URLS.comfort, settings, seen, popup: state },
   );
 }
 
@@ -368,17 +413,16 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   const reading = await capture(after.page, pixels(half));
   await after.page.close();
   await save(
-    "02-before-and-after.png",
+    words.typeface.file,
     await frame({
-      heading: "The same answer, before and after",
-      line: "Left: the page as it is. Right: Paper, one of the four looks.",
+      ...title("typeface"),
       parts: [
-        { shot: original, label: "Without Readela" },
-        { shot: reading, label: "Paper look", readela: true },
+        { shot: original, label: words.without },
+        { shot: reading, label: words.typeface.label, readela: true },
       ],
     }),
     SCREENSHOT,
-    { page: PAGES.typeface.url, left: { settings: { enabled: false }, seen: before.seen }, right: { settings, seen: after.seen } },
+    { page: URLS.typeface, left: { settings: { enabled: false }, seen: before.seen }, right: { settings, seen: after.seen } },
   );
 }
 
@@ -387,20 +431,20 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
 {
   const settings = { ...READING, theme: "night" };
   const { page, seen } = await show("night", { ...besideAdjust, scheme: "dark", settings });
-  assert.equal(seen.rtl, 2, "the Persian and the Arabic paragraph read right-to-left");
+  // In Persian and Arabic the reader's own message is a third.
+  assert.equal(seen.rtl, language === "en" ? 2 : 3, "two of the three paragraphs read right-to-left");
   const shot = await capture(page, pixels(besideAdjust));
   const { shot: popupShot, state } = await capturePopup("dark", await tabOfPage(), settings, { adjust: true });
   await page.close();
   await save(
-    "03-night-and-settings.png",
+    words.night.file,
     await frame({
-      heading: "Night, and every detail your way",
-      line: "Set the text size, spacing, width, font and direction. Each one can go back to Original.",
+      ...title("night"),
       dark: true,
       parts: [{ shot }, { shot: popupShot }],
     }),
     SCREENSHOT,
-    { page: PAGES.night.url, scheme: "dark", settings, seen, popup: state },
+    { page: URLS.night, scheme: "dark", settings, seen, popup: state },
   );
 }
 
@@ -412,22 +456,21 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   const original = await capture(before.page, pixels(half));
   await before.page.close();
   const after = await show("direction", { ...half, settings: { ...kept, direction: "auto" } });
-  // The Persian paragraph, the list with its two items and the Arabic paragraph.
+  // Two paragraphs in Persian or Arabic, and the list with its two items.
   assert.ok(after.seen.rtl >= 4, "the Persian and Arabic blocks read right-to-left");
   const auto = await capture(after.page, pixels(half));
   await after.page.close();
   await save(
-    "04-text-direction.png",
+    words.direction.file,
     await frame({
-      heading: "Right-to-left text, done right",
-      line: "Each paragraph reads in its own direction, even when languages mix.",
+      ...title("direction"),
       parts: [
-        { shot: original, label: "Without Readela" },
-        { shot: auto, label: "Direction: Auto", readela: true },
+        { shot: original, label: words.without },
+        { shot: auto, label: words.direction.label, readela: true },
       ],
     }),
     SCREENSHOT,
-    { page: PAGES.direction.url, left: { settings: { enabled: false }, seen: before.seen }, right: { settings: { ...kept, direction: "auto" }, seen: after.seen } },
+    { page: URLS.direction, left: { settings: { enabled: false }, seen: before.seen }, right: { settings: { ...kept, direction: "auto" }, seen: after.seen } },
   );
 }
 
@@ -449,23 +492,23 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
   const { shot: popupShot, state } = await capturePopup("dark", tab, settings);
   assert.deepEqual({ save: state.save, note: state.note, total: state.total }, { save: "Move here", note: "", total: "3 conversations" });
   const stored = await popup.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)));
-  assert.ok(!/Save my place marks|paragraph of|readela-listing/.test(stored), "what is stored holds no text and no address");
+  assert.ok(!/[\u0600-\u06ff]|Save my place marks|paragraph of|readela-listing/.test(stored), "what is stored holds no text and no address");
   await page.close();
   await save(
-    "05-my-place.png",
+    words.bookmark.file,
     await frame({
-      heading: "Stop now, carry on later",
-      line: "Save your place in a long answer and return to it with one tap.",
+      ...title("bookmark"),
       dark: true,
       parts: [{ shot }, { shot: popupShot }],
     }),
     SCREENSHOT,
-    { page: PAGES.bookmark.url, scheme: "dark", settings, seen, popup: state, storedKeys: Object.keys(JSON.parse(stored)).sort() },
+    { page: URLS.bookmark, scheme: "dark", settings, seen, popup: state, storedKeys: Object.keys(JSON.parse(stored)).sort() },
   );
 }
 
-// The small promotional tile: the icon and the name, nothing else.
-{
+// The small promotional tile: the icon and the name, nothing else. A store has
+// one for all languages.
+if (language === "en") {
   const tile = `${HEAD}<style>
   html,body{margin:0;width:${TILE.width}px;height:${TILE.height}px;background:#0b5cad;overflow:hidden;color:#fff;font-family:system-ui,"Segoe UI",sans-serif}
   .row{display:flex;align-items:center;gap:28px;position:absolute;left:44px;top:70px}
@@ -483,7 +526,7 @@ const READING = { theme: "paper", font: "sans", direction: "auto", size: "110", 
 // For checking: each screenshot as a store shows it, at half size, and one
 // sheet of everything.
 
-const screenshots = record.filter((entry) => entry.width === SCREENSHOT.width);
+const screenshots = record.filter((entry) => entry.width === SCREENSHOT.width).sort((a, b) => a.file.localeCompare(b.file));
 for (const entry of screenshots) {
   const name = path.basename(entry.file, ".png");
   const html = `${HEAD}<style>html,body{margin:0;overflow:hidden}img{display:block}</style><img src="${data(read(entry.file))}" width="640" height="400" alt="">`;
@@ -495,11 +538,12 @@ for (const entry of screenshots) {
   const cell = (entry, index) =>
     `<figure><img src="${data(read(entry.file))}" width="640" height="400" alt=""><figcaption>${index + 1}. ${path.basename(entry.file)}</figcaption></figure>`;
   const tile = record.find((entry) => entry.width === TILE.width);
+  const last = tile && `<figure><img src="${data(read(tile.file))}" width="${TILE.width}" height="${TILE.height}" alt=""><figcaption>${path.basename(tile.file)} (full size); the screenshots are at half size</figcaption></figure>`;
   const html = `${HEAD}<style>
   html,body{margin:0;background:#fff;font:15px/22px system-ui,"Segoe UI",sans-serif;color:#1b1f24}
   main{display:grid;grid-template-columns:repeat(3,640px);gap:20px 24px;padding:24px;width:max-content}
   figure{margin:0} img{display:block;box-shadow:0 0 0 1px #0003} figcaption{margin-top:6px}
-</style><main>${screenshots.map(cell).join("")}<figure><img src="${data(read(tile.file))}" width="${TILE.width}" height="${TILE.height}" alt=""><figcaption>${path.basename(tile.file)} (full size); the screenshots are at half size</figcaption></figure></main>`;
+</style><main>${screenshots.map(cell).join("")}${last ?? ""}</main>`;
   const page = await open("https://frame.readela.test/sheet", { width: 2016, height: 916, html });
   writeFileSync(path.join(checks, "contact-sheet.png"), Buffer.from(await page.screenshot({ type: "png", fullPage: true })));
   await page.close();
@@ -508,9 +552,9 @@ for (const entry of screenshots) {
 assert.deepEqual(refused, [], "no page asked for anything but itself and the extension's own files");
 writeFileSync(
   path.join(checks, "store-images.json"),
-  `${JSON.stringify({ version, extension: "dist/chrome", browser: await browser.version(), scale: SCALE, popupScale: POPUP_SCALE, images: record }, null, 2)}\n`,
+  `${JSON.stringify({ version, language, extension: "dist/chrome", browser: await browser.version(), scale: SCALE, popupScale: POPUP_SCALE, images: record }, null, 2)}\n`,
 );
-console.log("wrote dist/store-images/ (half-size copies, contact-sheet.png, store-images.json)");
+console.log(`wrote ${path.relative(root, checks)} (half-size copies, contact-sheet.png, store-images.json)`);
 
 await popup.close();
 await browser.close();
