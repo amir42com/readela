@@ -1,11 +1,12 @@
-# Store listing kit: Readela 0.5.0
+# Store listing kit: Readela 0.5.1
 
 One source for everything entered into the Chrome Web Store and Firefox
 Add-ons (AMO) dashboards. Every statement here must stay true of the packaged
 extension; when the product changes, this file, the privacy policy and the
 manifest change in the same release.
 
-This kit describes version 0.5.0. It is the copy to enter when that version is
+This kit describes version 0.5.1, which adds store pages in Persian and Arabic
+and changes nothing else. It is the copy to enter when that version is
 submitted; which version and copy each store carries is recorded in the dated
 evidence under `docs/evidence/`. Entering it is a publication step: it needs
 the publication Gate of that stage and the owner's authorization, and nothing
@@ -20,7 +21,7 @@ without notice, so a label is matched by what it asks for.
 | | |
 | --- | --- |
 | Name as shown | Readela (manifest `name` and `short_name`) |
-| Version | 0.5.0 |
+| Version | 0.5.1. It is submitted to the Chrome Web Store only: Firefox Add-ons takes the text of a page without a new version, so 0.5.0 stays the version there |
 | Publisher / developer | Amir42 |
 | Author | Amir |
 | Homepage | https://amir42.com |
@@ -35,15 +36,16 @@ without notice, so a label is matched by what it asks for.
 | Commands | `bookmark`, `bookmark-return`, `bookmark-remove`; no key suggested, the reader may assign one in the browser. Firefox for Android has no commands; there my place is used from the popup |
 | Web-accessible resources | three packaged font files, for those two sites only |
 | Third-party assets | Inter (upright and italic) and Vazirmatn fonts, SIL Open Font License 1.1, both licence files in the package |
-| Package | 21 files in each browser's package; code not minified |
+| Languages | The popup is in English. The store pages are in English, Persian (`fa`) and Arabic (`ar`; Chrome Web Store only, since Firefox Add-ons has no Arabic) |
+| Package | 24 files in each browser's package; code not minified |
 | Chrome Web Store item | `bmdgcjmdaliachiboghdeeodlkbjojlf` |
 | Firefox add-on ID | readela@amir42.com (slug `readela`) |
 | Price | Free |
 
 ### Short summary (one sentence, 121 characters)
 
-This is the manifest `description`. The Chrome Web Store takes it from the
-package (limit 132 characters); on AMO it is entered as the Summary (limit
+This is the manifest `description`, kept in `src/_locales/en/messages.json`. The
+Chrome Web Store takes it from the package (limit 132 characters); on AMO it is entered as the Summary (limit
 250).
 
 ```text
@@ -96,7 +98,7 @@ Readela is an independent project, not affiliated with OpenAI or Anthropic.
 ### Release notes for 0.5.0
 
 Entered on AMO as the version's release notes. The Chrome Web Store has no
-field for them.
+field for them. Version 0.5.1 is not submitted there, so it has none.
 
 ```text
 A new, simpler Readela.
@@ -127,12 +129,13 @@ the first is the one a store shows before the others.
 
 What they are, so that no one takes them for more:
 
-- Every capture inside an image is the built 0.5.0 Chrome extension at work
+- Every capture inside an image is the built Chrome extension at work (0.5.0
+  for the English images, 0.5.1 for the Persian and Arabic ones)
   in a temporary browser profile: the reading colours, the font, the
   direction, the saved place, the ribbons in the list and the popup are
   what the extension rendered. The places were saved with the popup's own
   button. "Without Readela" is the same page with the extension switched off;
-  in image 4 the other side has the Paper colours and Readela Sans besides
+  in the image of text direction the other side has the Paper colours and Readela Sans besides
   the automatic direction.
 - The pages are synthetic. They were written for the listing
   (`scripts/lib/store-pages.mjs`), carry the structure of the two sites that
@@ -148,7 +151,97 @@ What they are, so that no one takes them for more:
   The Chrome Web Store shows screenshots at half size; `npm run store-images`
   also writes each at 640x400 and one sheet of all of them to
   `dist/store-images/` for checking that they still read.
-- `npm run build` and then `npm run store-images` make them again.
+- `npm run build` and then `npm run store-images` make them again;
+  `npm run store-images -- fa` and `npm run store-images -- ar` make the
+  Persian and Arabic ones.
+
+### Persian and Arabic
+
+The Persian and Arabic pages say what the English page says, and add one
+sentence: the extension's window is in English. The looks and buttons keep
+their English names, because that is what the reader sees in the popup. When
+the English text changes, these change with it.
+
+The summary is `src/_locales/<language>/messages.json` in the package. A unit
+test holds it to this file and to the limit of 132 characters.
+
+Summary in Persian (113 characters):
+
+```text
+پاسخ‌های بلند ChatGPT و Claude را راحت بخوانید: متن فارسی راست‌چین و درست، فونت خوانا، رنگ‌های آرام و متن پهن‌تر.
+```
+
+Description in Persian:
+
+```text
+پاسخ‌های بلند ChatGPT و Claude، راحت برای خواندن.
+
+Readela ظاهر متن را تغییر می‌دهد، نه محتوای آن را.
+
+- یک ظاهر انتخاب کنید: Comfort، Paper یا Night. با یک کلیک، فونت، اندازه متن، فاصله‌ها و رنگ‌ها تنظیم می‌شوند.
+- به سلیقه خودتان تنظیم کنید: پهنای متن، اندازه، فاصله خط‌ها، فونت و رنگ‌ها را جداگانه تغییر دهید.
+- متن راست‌چین و درست: فارسی، عربی و عبری در جهت درست خوانده می‌شوند، حتی وقتی با انگلیسی آمیخته‌اند.
+- جای خود را نگه دارید: جایی را که خواندن را متوقف کردید ذخیره کنید و با یک کلیک به آن برگردید.
+- افزونه را خاموش کنید تا صفحه به حالت عادی برگردد.
+
+حریم خصوصی
+
+- همه‌چیز در مرورگر خودتان انجام می‌شود. بدون حساب کاربری، بدون تبلیغ، بدون ردیابی.
+- Readela برای انجام کارش گفت‌وگو را در صفحه می‌خواند. آن را هرگز جایی نمی‌فرستد و نگه نمی‌دارد.
+- فقط تنظیمات و جاهای ذخیره‌شده شما، روی دستگاه خودتان، نگه داشته می‌شوند. در جای ذخیره‌شده هیچ بخشی از متن شما نیست.
+
+روی chatgpt.com و claude.ai کار می‌کند، در کروم، فایرفاکس و فایرفاکس اندروید. پنجره تنظیمات افزونه به زبان انگلیسی است.
+
+رایگان و متن‌باز: github.com/amir42com/readela
+
+Readela پروژه‌ای مستقل است و به OpenAI یا Anthropic وابسته نیست.
+```
+
+Summary in Arabic (121 characters):
+
+```text
+اقرأ إجابات ChatGPT وClaude الطويلة براحة: اتجاه صحيح للنص العربي من اليمين إلى اليسار، وخط واضح، وألوان هادئة، ونص أعرض.
+```
+
+Description in Arabic:
+
+```text
+إجابات ChatGPT وClaude الطويلة، سهلة القراءة.
+
+يغيّر Readela شكل النص، ولا يغيّر محتواه أبدًا.
+
+- اختر مظهرًا: Comfort أو Paper أو Night. نقرة واحدة تضبط الخط وحجم النص والتباعد والألوان.
+- اضبطه كما تحب: غيّر عرض النص أو حجمه أو التباعد أو الخط أو الألوان، كلًّا على حدة.
+- نص من اليمين إلى اليسار كما ينبغي: تُقرأ العربية والفارسية والعبرية في الاتجاه الصحيح، حتى عندما تمتزج بالإنجليزية.
+- احفظ موضعك: احفظ المكان الذي توقفت عنده وعد إليه بنقرة واحدة.
+- أوقف الإضافة فتعود الصفحة إلى شكلها المعتاد.
+
+الخصوصية
+
+- كل شيء يحدث داخل متصفحك. بلا حساب، وبلا إعلانات، وبلا تتبّع.
+- يقرأ Readela المحادثة في الصفحة ليؤدي عمله. لا يرسلها ولا يحتفظ بها أبدًا.
+- لا يُحفظ سوى إعداداتك ومواضعك المحفوظة، على جهازك. ولا يحتوي الموضع المحفوظ على أي جزء من نصك.
+
+يعمل على chatgpt.com وclaude.ai، في Chrome وFirefox وFirefox لنظام Android. نافذة إعدادات الإضافة باللغة الإنجليزية.
+
+مجاني ومفتوح المصدر: github.com/amir42com/readela
+
+Readela مشروع مستقل، غير تابع لشركة OpenAI أو Anthropic.
+```
+
+The images are in `docs/store-images/fa/` and `docs/store-images/ar/`, five of
+1280x800 each, uploaded in the order of their numbers. Text direction comes
+first: it is what a reader of these languages meets first. Only the Chrome Web
+Store takes images for a language. Firefox Add-ons shows one set to everyone,
+with a caption in each language:
+
+| Image on Firefox Add-ons | Caption in Persian |
+| --- | --- |
+| `01-comfortable-reading.png` | یک پاسخ بلند با ظاهر Paper، کنار پنجره Readela. |
+| `02-before-and-after.png` | همان پاسخ، بدون Readela و با ظاهر Paper. |
+| `03-night-and-settings.png` | ظاهر Night، با همه تنظیم‌ها در پنجره Readela. |
+| `04-text-direction.png` | متن فارسی و عربی بدون Readela، و با جهت خودکار. |
+| `05-my-place.png` | یک جای ذخیره‌شده، و بازگشت به آن با یک کلیک. |
 
 ### Permission justification (shared wording)
 
@@ -180,9 +273,11 @@ AMO's field for notes to the reviewer takes at most 3,000 characters; these
 notes and the source paragraph under Source code submission fit together.
 
 ```text
-Readela 0.5.0: a content script on https://chatgpt.com/* and https://claude.ai/*, a popup, one page opened once after install and a small background script. No account, server or network access; code not minified. Permissions are unchanged: storage and the two sites.
+Readela 0.5.1: a content script on https://chatgpt.com/* and https://claude.ai/*, a popup, one page opened once after install and a small background script. No account, server or network access; code not minified. Permissions are unchanged: storage and the two sites.
 
-New since 0.4.0: looks (presets of the existing settings), a text width setting, a new popup, a button that reloads the active tab when it was open before install (tabs.reload), and welcome/welcome.html, opened by runtime.onInstalled for a new install only. The bookmark is now called "my place"; its stored form is the same.
+New in 0.5.1: the manifest description in Persian and Arabic (_locales). No code changed.
+
+New in 0.5.0: looks (presets of the existing settings), a text width setting, a new popup, a button that reloads the active tab when it was open before install (tabs.reload), and welcome/welcome.html, opened by runtime.onInstalled for a new install only. The bookmark is now called "my place"; its stored form is the same.
 
 background.js passes three commands (no suggested key) to the active tab and is the only writer of the saved places. No timer, no request.
 
@@ -204,7 +299,7 @@ Item `bmdgcjmdaliachiboghdeeodlkbjojlf`, in the Developer Dashboard at
 https://chrome.google.com/webstore/devconsole. The dashboard does not accept
 browser automation, so every step is the owner's, typed in the owner's
 signed-in session. Edits stay a draft until **Submit for review**; the public
-item keeps showing 0.4.0 until the new version is published.
+item keeps showing 0.5.0 until the new version is published.
 
 Do the tabs in this order.
 
@@ -212,39 +307,38 @@ Do the tabs in this order.
 
 | Field | Action |
 | --- | --- |
-| Upload new package | Upload `readela-0.5.0-chrome.zip`, the archive built from the frozen commit, whose SHA-256 is the one in the release evidence. The dashboard then shows the draft version 0.5.0 |
+| Upload new package | Upload `readela-0.5.1-chrome.zip`, the archive built from the frozen commit, whose SHA-256 is the one in the release evidence. The dashboard then shows the draft version 0.5.1 |
 
 The title (Readela) and the summary come from the package and need no
 typing. After the upload, check that the summary shown on the Store listing
-tab is the Short summary above.
+tab is the Short summary above. The upload is also what adds Persian and Arabic
+to the list of languages on that tab: the dashboard offers a language only when
+the package has a `_locales` folder for it.
 
 ### 2. Store listing tab
 
-| Section | Field | Action |
+English stays as it is: description, category (Accessibility), icon,
+screenshots, small promo tile and the additional fields. The tile cannot be
+given in a language of its own.
+
+For Persian, then for Arabic, choose the language in the list at the top of the
+tab and fill in two fields:
+
+| Field | Persian | Arabic |
 | --- | --- | --- |
-| Product details | Description | Replace all of it with the Description above |
-| Product details | Category | Leave as it is: Accessibility |
-| Product details | Language | Leave as it is: English |
-| Graphic assets | Store icon | Leave as it is (128x128; the icon did not change) |
-| Graphic assets | Screenshots | Remove the five screenshots of 0.4.0. Upload the five of the table above, in that order; drag to reorder if the dashboard shows them otherwise |
-| Graphic assets | Small promo tile | Leave as it is (`promo-small-440x280.png`, unchanged) |
-| Graphic assets | Marquee promo tile, video | Leave empty |
-| Additional fields | Official URL | Leave unset |
-| Additional fields | Homepage URL | Leave as it is: https://amir42.com |
-| Additional fields | Support URL | Leave as it is: https://github.com/amir42com/readela/issues |
-| Additional fields | Mature content | Leave off |
+| Description | Description in Persian above | Description in Arabic above |
+| Screenshots of that language | The five of `docs/store-images/fa/`, in order | The five of `docs/store-images/ar/`, in order |
+
+The store shows the images of a language before the ones that belong to no
+language. A promotional video stays empty.
 
 ### 3. Privacy practices tab
 
-| Field | Action |
-| --- | --- |
-| Single purpose description | Replace with the text below |
-| Permission justification: storage | Replace with the Storage text above |
-| Permission justification: host permission | Replace with the Host permission text above |
-| Remote code | "No, I am not using remote code" (unchanged) |
-| Data usage: what the item collects | **Website content** ticked, and nothing else (unchanged) |
-| Data usage: the three certifications | All three ticked (unchanged) |
-| Privacy policy URL | Leave as it is: https://github.com/amir42com/readela/blob/main/docs/privacy-policy.md |
+No change from 0.5.0. For reference, what it holds: the single purpose below;
+the Storage and Host permission texts above; "No, I am not using remote code";
+**Website content** ticked and nothing else; the three certifications ticked;
+the privacy policy at
+https://github.com/amir42com/readela/blob/main/docs/privacy-policy.md.
 
 Single purpose description:
 
@@ -283,8 +377,8 @@ No change: public, all regions, free, no in-app purchases.
 
 ### 5. Test instructions tab
 
-No username or password. The field for further instructions takes at most
-500 characters, so it gets this shorter text (452 characters), not the
+No change from 0.5.0. No username or password. The field for further
+instructions takes at most 500 characters, so it gets this shorter text (452 characters), not the
 Reviewer notes:
 
 ```text
@@ -299,11 +393,14 @@ publication. With it cleared, the reviewed version waits and is published by
 the owner's own click, within 30 days of passing; after that the submission
 goes back to a draft. Which of the two is the owner's decision at the
 publication Gate. Until the new version is published, people who have
-Readela keep 0.4.0 and the public page does not change; when it is, their
+Readela keep 0.5.0 and the public page does not change; when it is, their
 browsers update by themselves, and since the permissions are the same no one
 is asked to approve anything.
 
 ## Firefox Add-ons (AMO)
+
+For 0.5.1 only the Persian text of the product page is entered (part 2). Part 1
+is what a new version takes; 0.5.0 was the last to go through it.
 
 Add-on `readela`, in the Developer Hub at
 https://addons.mozilla.org/developers/addon/readela/. On AMO a listed
@@ -354,6 +451,11 @@ nothing, so it collects nothing in Mozilla's sense of the word. It uses the
 conversation text in the page and passes it on to no one; what the site
 itself does with a conversation is the site's.
 
+For the Persian text, choose Persian in the list of languages of the edit
+form, then enter the Summary, the Description and the five captions of the
+Persian and Arabic part above. The English fields are not touched. AMO has no
+Arabic: it is not among the languages of the site.
+
 ### Source code submission
 
 The packaged `content.js`, `background.js` and `popup/popup.js` are produced
@@ -380,5 +482,5 @@ package.
 
   Requires Node.js 22.15 or newer with its bundled npm. The build was verified on Windows 11 with Node.js 22.23.1 and gave the same bytes with Node.js 20.20.2; no step is specific to an operating system. npm ci installs exactly the versions in package-lock.json. The build uses esbuild 0.28.2 and nothing else; the other two development dependencies (puppeteer-core, @puppeteer/browsers) drive browsers in the tests and take no part in the build. The output is not minified.
 
-  Result: dist/firefox/ (21 files) is the content of the submitted package, and dist/packages/readela-0.5.0-firefox.zip is the archive. The archive is written with sorted entries and a fixed timestamp, so the same files give the same bytes; if the archive bytes differ in another environment, the extracted files are what to compare. The fonts under fonts/ are copied unchanged from src/fonts/, where README.md records their upstream sources, versions and SHA-256 digests.
+  Result: dist/firefox/ (21 files in 0.5.0, 24 from 0.5.1) is the content of the submitted package, and dist/packages/readela-0.5.0-firefox.zip is the archive. The archive is written with sorted entries and a fixed timestamp, so the same files give the same bytes; if the archive bytes differ in another environment, the extracted files are what to compare. The fonts under fonts/ are copied unchanged from src/fonts/, where README.md records their upstream sources, versions and SHA-256 digests.
   ```

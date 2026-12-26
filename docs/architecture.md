@@ -18,6 +18,7 @@ src/background/ background component     passes the browser's commands to a page
                                           opens the first page once, after install
 src/fonts/     packaged fonts            Inter, Vazirmatn and their licences
 src/manifest/  base + per-browser keys
+src/_locales/  the manifest description in the languages of the store pages
 ```
 
 ## Core (`src/core/`)
@@ -655,8 +656,9 @@ conversation region.
 `scripts/build.mjs` bundles the content script, the background component and
 the scripts of the two pages into classic scripts (content scripts cannot be
 ES modules), writes `content.css` from `style.js` and a style file for each
-page, copies static files, the fonts and their licences, and merges the
-manifest. Output is not minified. `scripts/lib/zip.mjs` writes deterministic
+page, copies static files, the fonts and their licences and `_locales/`, and
+merges the manifest. `_locales/` holds one sentence for each language, the
+manifest description; the popup is in English and reads nothing from it. Output is not minified. `scripts/lib/zip.mjs` writes deterministic
 archives.
 
 ## Reuse outside the browser extension

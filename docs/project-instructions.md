@@ -75,7 +75,8 @@ stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
 - Next platforms: Microsoft Edge, then Safari (DEC-104), reusing `src/core`,
   never as separate products.
 - The popup is in English; store copy, `README.md` and privacy text are in
-  Australian English.
+  Australian English. The store pages are also in Persian and Arabic, which
+  follow the English text (`docs/store-listing.md`).
 
 ## Working rules
 

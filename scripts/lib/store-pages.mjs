@@ -14,6 +14,10 @@
 // The list of conversations is there only on the page that shows a bookmark
 // in it, and the box a message is written in only where one page fills the
 // image; where two captures stand side by side the room goes to the reply.
+//
+// The conversations are written in English, Persian and Arabic, one set for
+// each language a store page has. The page around them stays in English, as it
+// is for a reader who uses the site in English and writes in another language.
 
 const esc = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -214,84 +218,212 @@ function claudePage({ title, composer = true, user, reply }) {
 }
 
 // ---------------------------------------------------------------------------
-// The conversations. What they say is what the README says, in other words.
+// The conversations, once for each language of a store page. What they say is
+// what the README says, in other words.
+//
+//   comfort    what Readela is for
+//   typeface   the reading font, with words of another script in a line
+//   night      Night, two of three paragraphs right-to-left
+//   direction  sentences that begin with a word in Latin letters, a list,
+//              figures and code
+//   bookmark   the saved place; three conversations of the list get one
 
-// 1. What Readela is for, in English.
-const comfort = chatgptPage({
-  title: "Easier reading",
-  user: "What makes long answers easier to read?",
-  reply: `
-                    <ol>
-                      <li><strong>A calmer page.</strong> Warm, off-white paper in place of bright white.</li>
-                      <li><strong>A clear font.</strong> The same open shapes on every device.</li>
-                      <li><strong>Room to breathe.</strong> Larger text and open line spacing.</li>
+const TEXT = {
+  en: {
+    comfort: {
+      title: "Easier reading",
+      user: "What makes long answers easier to read?",
+      items: [
+        ["A calmer page.", "Warm, off-white paper in place of bright white."],
+        ["A clear font.", "The same open shapes on every device."],
+        ["Room to breathe.", "Larger text and open line spacing."],
+      ],
+    },
+    typeface: {
+      user: "What is Readela Sans?",
+      paragraphs: [
+        "Two open fonts: <strong>Inter</strong> for English, <strong>Vazirmatn</strong> for Persian and Arabic.",
+        "So «خواندن راحت‌تر» and «قراءة أكثر راحة» sit well in an English line.",
+      ],
+      code: "Code keeps its own:",
+    },
+    night: {
+      user: "Describe Night in English, Persian and Arabic.",
+      paragraphs: [
+        "Night shows replies as warm, light text on a dark page.",
+        "حالت Night متن پاسخ را روشن و گرم روی زمینه تیره نشان می‌دهد.",
+        "يعرض وضع Night نصّ الردود بلون فاتح دافئ على خلفية داكنة.",
+      ],
+    },
+    direction: {
+      title: "Text direction",
+      user: "Explain Auto direction.",
+      first: "Auto جهت هر پاراگراف را از روی واژه‌های خودش تعیین می‌کند، نه از روی اولین واژه.",
+      items: ["CSS و HTML سر جای خود می‌مانند.", "عددها هم همین‌طور: 125% و 1.75."],
+      second: "Readela يحدّد اتجاه كل فقرة من كلماتها، حتى لو بدأت بكلمة إنجليزية.",
+    },
+    bookmark: {
+      title: "My place",
+      user: "How do I keep my place?",
+      before: "Save my place marks the paragraph you are reading.",
+      saved: "Return to my place brings you back, even after a restart.",
+      after: "A small ribbon shows the conversation in the list.",
+      notes: "Study notes",
+      week: "Reading list",
+    },
+  },
+  fa: {
+    comfort: {
+      title: "خواندن راحت‌تر",
+      user: "چه چیزی خواندن پاسخ‌های بلند را راحت‌تر می‌کند؟",
+      items: [
+        ["صفحه‌ای آرام‌تر.", "زمینه گرم کاغذی به‌جای سفید تند."],
+        ["فونتی خوانا.", "شکل‌های باز و یکسان روی هر دستگاه."],
+        ["جای نفس کشیدن.", "متن درشت‌تر و فاصله بیشتر خط‌ها."],
+      ],
+    },
+    typeface: {
+      user: "فونت Readela Sans چیست؟",
+      paragraphs: [
+        "دو فونت متن‌باز: <strong>Vazirmatn</strong> برای فارسی و عربی، <strong>Inter</strong> برای انگلیسی.",
+        "پس واژه‌هایی مثل React و Python در جمله فارسی خوش می‌نشینند.",
+      ],
+      code: "کد فونت خودش را نگه می‌دارد:",
+    },
+    night: {
+      user: "حالت Night را به فارسی و انگلیسی توضیح بده.",
+      paragraphs: [
+        "حالت Night متن پاسخ را روشن و گرم روی زمینه تیره نشان می‌دهد.",
+        "برای خواندن در شب یا در اتاق کم‌نور مناسب است.",
+        "Night shows replies as warm, light text on a dark page.",
+      ],
+    },
+    direction: {
+      title: "جهت متن",
+      user: "جهت خودکار چطور کار می‌کند؟",
+      first: "Auto جهت هر پاراگراف را از روی واژه‌های خودش تعیین می‌کند، نه از روی اولین واژه.",
+      items: ["CSS و HTML سر جای خود می‌مانند.", "عددها هم همین‌طور: 125% و 1.75."],
+      second: "Readela در ChatGPT و Claude کار می‌کند، حتی وقتی جمله با واژه انگلیسی شروع شود.",
+    },
+    bookmark: {
+      title: "جای من",
+      user: "چطور جایم را نگه دارم؟",
+      before: "دکمه Save my place پاراگرافی را که می‌خوانید نشانه می‌گذارد.",
+      saved: "Return to my place شما را به همان‌جا برمی‌گرداند، حتی بعد از بستن مرورگر.",
+      after: "یک نوار کوچک، گفت‌وگو را در فهرست نشان می‌دهد.",
+      notes: "یادداشت‌های درس",
+      week: "فهرست مطالعه",
+    },
+  },
+  ar: {
+    comfort: {
+      title: "قراءة أسهل",
+      user: "ما الذي يجعل الإجابات الطويلة أسهل في القراءة؟",
+      items: [
+        ["صفحة أهدأ.", "خلفية ورقية دافئة بدل الأبيض الساطع."],
+        ["خط واضح.", "أشكال مفتوحة، هي نفسها على كل جهاز."],
+        ["مساحة أوسع.", "نص أكبر وتباعد أكبر بين الأسطر."],
+      ],
+    },
+    typeface: {
+      user: "ما هو Readela Sans؟",
+      paragraphs: [
+        "خطّان مفتوحا المصدر: <strong>Vazirmatn</strong> للعربية والفارسية، و<strong>Inter</strong> للإنجليزية.",
+        "فتبدو كلمات مثل React وPython منسجمة داخل الجملة العربية.",
+      ],
+      code: "وتحتفظ الشيفرة بخطها:",
+    },
+    night: {
+      user: "صف وضع Night بالعربية والإنجليزية.",
+      paragraphs: [
+        "يعرض وضع Night نصّ الردود بلون فاتح دافئ على خلفية داكنة.",
+        "وهو مناسب للقراءة ليلًا أو في غرفة خافتة الإضاءة.",
+        "Night shows replies as warm, light text on a dark page.",
+      ],
+    },
+    direction: {
+      title: "اتجاه النص",
+      user: "كيف يعمل الاتجاه التلقائي؟",
+      first: "Auto يحدّد اتجاه كل فقرة من كلماتها كلها، لا من أول كلمة فيها.",
+      items: ["CSS وHTML يبقيان في مكانهما.", "وكذلك الأرقام: 125% و1.75."],
+      second: "Readela يعمل على ChatGPT وClaude، حتى لو بدأت الجملة بكلمة إنجليزية.",
+    },
+    bookmark: {
+      title: "موضعي",
+      user: "كيف أحفظ موضعي؟",
+      before: "زر Save my place يضع علامة على الفقرة التي تقرؤها.",
+      saved: "Return to my place يعيدك إليها، حتى بعد إعادة تشغيل المتصفح.",
+      after: "وشريط صغير يميّز المحادثة في القائمة.",
+      notes: "ملاحظات الدراسة",
+      week: "قائمة القراءة",
+    },
+  },
+};
+
+const lines = (items) => items.map((item) => `\n                    ${item}`).join("");
+const claudeParagraph = (html) => `<p class="whitespace-normal break-words">${html}</p>`;
+
+function conversations({ comfort, typeface, night, direction, bookmark }) {
+  const rows = [
+    { path: "/c/readela-listing-comfort", title: comfort.title },
+    { path: "/c/readela-listing-bookmark", title: bookmark.title, shown: true },
+    { path: "/c/readela-listing-typeface", title: "Readela Sans" },
+    { path: "/c/readela-listing-notes", title: bookmark.notes },
+    { path: "/c/readela-listing-week", title: bookmark.week },
+  ];
+  // Two more conversations of the list, opened only to bookmark them.
+  const other = (title) =>
+    chatgptPage({ title, rows, user: "Where did I stop?", reply: `<p dir="auto" id="saved">A paragraph of ${esc(title)} to come back to.</p>` });
+  return {
+    comfort: chatgptPage({
+      title: comfort.title,
+      user: comfort.user,
+      reply: `
+                    <ol>${lines(comfort.items.map(([name, what]) => `  <li><strong>${name}</strong> ${what}</li>`))}
                     </ol>`,
+    }),
+    typeface: chatgptPage({
+      title: "Readela Sans",
+      user: typeface.user,
+      reply: lines([
+        ...typeface.paragraphs.map((html) => `<p dir="auto">${html}</p>`),
+        `<p dir="auto">${typeface.code} <span data-markdown-copy="inline-code" dir="ltr">let x = 1</span></p>`,
+      ]),
+    }),
+    night: claudePage({ title: "Night", user: night.user, reply: lines(night.paragraphs.map(claudeParagraph)) }),
+    direction: claudePage({
+      title: direction.title,
+      composer: false,
+      user: direction.user,
+      reply: `${lines([claudeParagraph(direction.first)])}
+                    <ul class="list-disc ps-7">${lines(direction.items.map((item) => `  <li class="whitespace-normal break-words">${item}</li>`))}
+                    </ul>${lines([direction.second, "English stays left-to-right, and so does code: <code>line-height: 1.75</code>"].map(claudeParagraph))}`,
+    }),
+    bookmark: chatgptPage({
+      title: bookmark.title,
+      rows,
+      user: bookmark.user,
+      reply: lines([
+        `<p dir="auto">${bookmark.before}</p>`,
+        `<p dir="auto" id="saved">${bookmark.saved}</p>`,
+        `<p dir="auto">${bookmark.after}</p>`,
+      ]),
+    }),
+    notes: other(bookmark.notes),
+    week: other(bookmark.week),
+  };
+}
+
+/** The address each page is served at, the same in every language. */
+export const URLS = Object.freeze({
+  comfort: "https://chatgpt.com/c/readela-listing-comfort",
+  typeface: "https://chatgpt.com/c/readela-listing-typeface",
+  night: "https://claude.ai/chat/readela-listing-night",
+  direction: "https://claude.ai/chat/readela-listing-direction",
+  bookmark: "https://chatgpt.com/c/readela-listing-bookmark",
+  notes: "https://chatgpt.com/c/readela-listing-notes",
+  week: "https://chatgpt.com/c/readela-listing-week",
 });
 
-// 2. The reading font, with a phrase in Persian and one in Arabic.
-const typeface = chatgptPage({
-  title: "Readela Sans",
-  user: "What is Readela Sans?",
-  reply: `
-                    <p dir="auto">Two open fonts: <strong>Inter</strong> for English, <strong>Vazirmatn</strong> for Persian and Arabic.</p>
-                    <p dir="auto">So «خواندن راحت‌تر» and «قراءة أكثر راحة» sit well in an English line.</p>
-                    <p dir="auto">Code keeps its own: <span data-markdown-copy="inline-code" dir="ltr">let x = 1</span></p>`,
-});
-
-// 3. Night, said in three languages.
-const night = claudePage({
-  title: "Night",
-  user: "Describe Night in English, Persian and Arabic.",
-  reply: `
-                    <p class="whitespace-normal break-words">Night shows replies as warm, light text on a dark page.</p>
-                    <p class="whitespace-normal break-words">حالت Night متن پاسخ را روشن و گرم روی زمینه تیره نشان می‌دهد.</p>
-                    <p class="whitespace-normal break-words">يعرض وضع Night نصّ الردود بلون فاتح دافئ على خلفية داكنة.</p>`,
-});
-
-// 4. Direction: sentences that begin with a word in Latin letters, a list,
-// figures and code.
-const direction = claudePage({
-  title: "Text direction",
-  composer: false,
-  user: "Explain Auto direction.",
-  reply: `
-                    <p class="whitespace-normal break-words">Auto جهت هر پاراگراف را از روی واژه‌های خودش تعیین می‌کند، نه از روی اولین واژه.</p>
-                    <ul class="list-disc ps-7">
-                      <li class="whitespace-normal break-words">CSS و HTML سر جای خود می‌مانند.</li>
-                      <li class="whitespace-normal break-words">عددها هم همین‌طور: 125% و 1.75.</li>
-                    </ul>
-                    <p class="whitespace-normal break-words">Readela يحدّد اتجاه كل فقرة من كلماتها، حتى لو بدأت بكلمة إنجليزية.</p>
-                    <p class="whitespace-normal break-words">English stays left-to-right, and so does code: <code>line-height: 1.75</code></p>`,
-});
-
-// 5. The saved place. Three conversations of the list get one.
-const BOOKMARK_ROWS = [
-  { path: "/c/readela-listing-comfort", title: "Easier reading" },
-  { path: "/c/readela-listing-bookmark", title: "My place", shown: true },
-  { path: "/c/readela-listing-typeface", title: "Readela Sans" },
-  { path: "/c/readela-listing-notes", title: "Study notes" },
-  { path: "/c/readela-listing-week", title: "Reading list" },
-];
-const bookmark = chatgptPage({
-  title: "My place",
-  rows: BOOKMARK_ROWS,
-  user: "How do I keep my place?",
-  reply: `
-                    <p dir="auto">Save my place marks the paragraph you are reading.</p>
-                    <p dir="auto" id="saved">Return to my place brings you back, even after a restart.</p>
-                    <p dir="auto">A small ribbon shows the conversation in the list.</p>`,
-});
-// Two more conversations of the list, opened only to bookmark them.
-const other = (title) =>
-  chatgptPage({ title, rows: BOOKMARK_ROWS, user: "Where did I stop?", reply: `<p dir="auto" id="saved">A paragraph of ${esc(title)} to come back to.</p>` });
-
-/** Each page with the address it is served at. */
-export const PAGES = Object.freeze({
-  comfort: { url: "https://chatgpt.com/c/readela-listing-comfort", html: comfort },
-  typeface: { url: "https://chatgpt.com/c/readela-listing-typeface", html: typeface },
-  night: { url: "https://claude.ai/chat/readela-listing-night", html: night },
-  direction: { url: "https://claude.ai/chat/readela-listing-direction", html: direction },
-  bookmark: { url: "https://chatgpt.com/c/readela-listing-bookmark", html: bookmark },
-  notes: { url: "https://chatgpt.com/c/readela-listing-notes", html: other("Study notes") },
-  week: { url: "https://chatgpt.com/c/readela-listing-week", html: other("Reading list") },
-});
+/** The HTML of each page, by language and name. */
+export const PAGES = Object.freeze(Object.fromEntries(Object.entries(TEXT).map(([language, text]) => [language, conversations(text)])));

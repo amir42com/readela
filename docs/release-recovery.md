@@ -18,8 +18,8 @@ review or a report.
 ## 2. Roll back
 
 Both stores publish the version **before** the current one again, under a new,
-higher version number. If 0.5.0 is bad, the rollback carries the files of
-0.4.0 and the number 0.5.1. No older version can be chosen.
+higher version number. If 0.5.1 is bad, the rollback carries the files of
+0.5.0 and the number 0.5.2. No older version can be chosen.
 
 - **Chrome Web Store:** Developer Dashboard, the item, Build, Package, "Roll
   back to previous version"; give the new number and a reason. There is no

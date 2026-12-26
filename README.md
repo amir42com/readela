@@ -23,8 +23,9 @@ built and loaded for development, as described below.
 
 ## What it does
 
-This describes version 0.5.0. The looks, the text width, the layout of the
-popup and its messages are new in it.
+This describes version 0.5.1. The looks, the text width, the layout of the
+popup and its messages are new since 0.5.0; 0.5.1 adds the description of the
+extension in Persian and Arabic, for the store pages in those languages.
 
 - **On/off switch.** Off shows the page exactly as the site presents it and
   keeps your settings and saved places.
@@ -119,6 +120,8 @@ The minimum browser versions declared in the manifests (Chrome 121, Firefox
 dated evidence, newest first; a later file supersedes an earlier one where
 they differ:
 
+- [docs/evidence/2026-12-26-readela-0.5.1-release.md](docs/evidence/2026-12-26-readela-0.5.1-release.md)
+  (0.5.1: the store pages in Persian and Arabic)
 - [docs/evidence/2026-12-23-readela-0.5.0-release.md](docs/evidence/2026-12-23-readela-0.5.0-release.md)
   (the release of 0.5.0: the store text and images, the packages and the stores)
 - [docs/evidence/2026-12-23-readela-looks-and-text-width.md](docs/evidence/2026-12-23-readela-looks-and-text-width.md)
@@ -161,8 +164,8 @@ npm run package
 This writes two loadable directories and two archives:
 
 ```
-dist/chrome/                              dist/packages/readela-0.5.0-chrome.zip
-dist/firefox/                             dist/packages/readela-0.5.0-firefox.zip
+dist/chrome/                              dist/packages/readela-0.5.1-chrome.zip
+dist/firefox/                             dist/packages/readela-0.5.1-firefox.zip
 ```
 
 ### Chrome: load unpacked (development install)
@@ -387,7 +390,7 @@ npm run package   # dist/chrome, dist/firefox and dist/packages/*.zip
   the operating system.
 - `dist/firefox/` is the content of the Firefox package and `dist/chrome/`
   the content of the Chrome package; they differ in `manifest.json` and in
-  how `content.css` names the packaged fonts. Each has 21 files.
+  how `content.css` names the packaged fonts. Each has 24 files.
 - The archives are written by `scripts/lib/zip.mjs` with sorted entries and a
   fixed timestamp, so the same files give the same archive bytes. If an
   archive differs, compare the extracted files: they are what the browser
