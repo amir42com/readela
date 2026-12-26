@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "light-assertion",
+  "recordPath": "docs/project-preflight/ent-435-readela-0.5.1-persian-arabic-store-pages.json",
+  "recordDate": "2026-12-26",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.28",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "ENT-435",
+    "title": "Readela 0.5.1: Persian and Arabic store pages",
+    "authorizingDecisions": ["DEC-116", "DEC-160"],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner instruction of 2026-12-26 to start and build Persian and Arabic store pages, and the owner's choice of the same day to release version 0.5.1 for them. It covers: the listing text and images in the two languages; the manifest description in the two languages inside the package, which the Chrome Web Store requires before it offers a page in a language; version 0.5.1, its tag and its release with the archives. It does not authorize: a change of what the extension does, requests, reads or stores; a translation of the popup; submission to the Chrome Web Store, which is the owner's own step."
+  },
+  "baseCommit": "b222c99411660be82c3914c831773a6853061229",
+  "parentPreflight": {
+    "record": "docs/project-preflight/ent-405-readela-0.5.0-release.json",
+    "reused": false,
+    "reason": "That record covers the 0.5.0 release only. This is a new bounded work unit."
+  },
+  "scope": {
+    "inScope": [
+      "This record, committed first on the working branch from baseCommit.",
+      "src/_locales/ with the manifest description in English, Persian and Arabic; the manifest keys that name it; the build step that copies it; a unit test of the store text.",
+      "package.json and package-lock.json: version 0.5.1.",
+      "docs/store-listing.md, docs/store-images/fa/ and docs/store-images/ar/, and the scripts that make the images.",
+      "README.md, docs/architecture.md and docs/project-instructions.md where they describe the above; dated evidence; pull requests and their merge into main.",
+      "From the frozen commit on main: the packages, the source archive, their digests, the annotated tag v0.5.1 and the release."
+    ],
+    "outOfScope": [
+      "What runs in a page, the popup, the background component, permissions, match patterns, web-accessible resources, stored forms, fonts and icons.",
+      "The privacy documents: nothing they describe changes.",
+      "The English listing text and images."
+    ]
+  },
+  "fullPreflightTrigger": {
+    "fired": false,
+    "assessment": {
+      "projectStartedOrResumed": "Not materially. The project was paused for two days after the 0.5.0 release; this is one bounded change on the same baseline.",
+      "capabilitiesChanged": "No. The declared set stays [\"web-interface\"].",
+      "baselineIdentityChanged": "No. dev-standards v0.6.0 at f35e1025bf6cc0fcedbf7528b41a00ceaebf04d8, effective policy sha256:b671fdd9a246661e047d243a5611baecca1aaaa0baf85aa2398caee48c6da692; the verifier passed on baseCommit on 2026-12-26.",
+      "protocolChanged": "Revision v1.28 states that records assessed under v1.27 stay compatible.",
+      "architectureOrTrustBoundaryChanged": "No. The added files hold one sentence each; no code reads them.",
+      "scopeExpandedBeyondCurrentPreflight": "Not applicable; see parentPreflight.",
+      "conformanceOrExceptionsInvalid": "No. Exceptions remain none."
+    }
+  },
+  "risk": {
+    "tier": "T2",
+    "note": "A published store version can only be superseded, so what is submitted is built from one frozen commit on main and bound to it by SHA-256."
+  },
+  "ordering": "This assertion committed first; the change; integration Gate bound to the exact head and green hosted checks; merge; that merge commit frozen; packages built from a clean clone and hashed; tag and release; the owner's submission; close-out evidence from what the stores show.",
+  "gates": {
+    "implementation": {
+      "result": "PASS",
+      "evaluatedOn": "2026-12-26",
+      "covers": "Commits on the working branch from baseCommit within scope.inScope, their push, and a pull request against main. It does not cover the merge, the tag or the release."
+    },
+    "integration": { "result": "NOT_YET_EVALUATED", "evaluatedAt": "Before the merge. Recorded in dated evidence." },
+    "release": { "result": "NOT_YET_EVALUATED", "evaluatedAt": "Before the tag. Recorded in dated evidence." }
+  },
+  "invalidators": [
+    "Anything packaged other than the version number, the manifest description and its translations would have to change.",
+    "A release check or the end-to-end suite fails on the frozen commit.",
+    "Declared Capabilities or Exceptions change, or the applicable baseline identity changes."
+  ]
+}
