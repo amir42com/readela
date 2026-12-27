@@ -15,11 +15,14 @@ that it offers warm reading colours, a packaged reading font for Latin,
 Persian and Arabic text, text size, line spacing and text width, and a saved
 place for where you stopped.
 
-Readela is distributed through the Chrome Web Store and Firefox Add-ons
-(AMO). The dated evidence under `docs/evidence/` records which version was
-submitted to which store and what each store reported; the managerial system
-owns the current release status. The packages in this repository can also be
-built and loaded for development, as described below.
+Install Readela from the
+[Chrome Web Store](https://chromewebstore.google.com/detail/readela/bmdgcjmdaliachiboghdeeodlkbjojlf)
+or from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/readela/)
+(AMO), which also serves Firefox for Android. The dated evidence under
+`docs/evidence/` records which version was submitted to which store and what
+each store reported; the managerial system owns the current release status. The
+packages in this repository can also be built and loaded for development, as
+described below.
 
 ## What it does
 
