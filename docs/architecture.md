@@ -2,6 +2,7 @@
 
 Four small layers with plain data between them. Chrome and Firefox share all
 of the code; only the manifest and one address in the stylesheet differ.
+Microsoft Edge takes the Chrome package unchanged.
 The feature the reader knows as **my place** (a bookmark, up to version 0.4.0)
 is called the saved place in the code and in this document: one place per
 conversation.
@@ -18,7 +19,7 @@ src/background/ background component     passes the browser's commands to a page
                                           opens the first page once, after install
 src/fonts/     packaged fonts            Inter, Vazirmatn and their licences
 src/manifest/  base + per-browser keys
-src/_locales/  the manifest description in the languages of the store pages
+src/_locales/  the manifest name and description in the languages of the store pages
 ```
 
 ## Core (`src/core/`)
@@ -524,7 +525,8 @@ change needs:
   reads the keys the browser holds for them (`commands.getAll`) and opens
   the browser's own shortcut settings:
   `commands.openShortcutSettings` in Firefox, the page
-  `chrome://extensions/shortcuts` in a new tab in Chrome. Neither needs a
+  `chrome://extensions/shortcuts` in a new tab in Chrome. Microsoft Edge
+  opens its own page, `edge://extensions/shortcuts`, for that address. Neither needs a
   permission. Readela stores no key and offers no field to type one.
 
 ## Background component (`src/background/`)
@@ -663,15 +665,20 @@ conversation region.
 | Font addresses in `content.css` | spelled out with the extension's identifier (`__MSG_@@extension_id__`), because a relative address is resolved against the page | relative, because it is resolved against the stylesheet |
 | Code | identical | identical |
 
+Microsoft Edge has no column: it is given the Chrome package byte for byte. It
+reads `minimum_chrome_version`, accepts the `chrome-extension://` addresses and
+shows its own page for `chrome://extensions/shortcuts`. The end-to-end suite runs
+there as well (`--browser edge`).
+
 ## Build
 
 `scripts/build.mjs` bundles the content script, the background component and
 the scripts of the two pages into classic scripts (content scripts cannot be
 ES modules), writes `content.css` from `style.js` and a style file for each
 page, copies static files, the fonts and their licences and `_locales/`, and
-merges the manifest. `_locales/` holds one sentence for each language, the
-manifest description; the popup is in English and reads nothing from it. Output is not minified. `scripts/lib/zip.mjs` writes deterministic
-archives.
+merges the manifest. `_locales/` holds the manifest name and description in each
+language; the popup is in English and reads nothing from it. Output is not
+minified. `scripts/lib/zip.mjs` writes deterministic archives.
 
 ## Reuse outside the browser extension
 

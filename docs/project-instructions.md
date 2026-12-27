@@ -27,7 +27,8 @@ owns technical reality only.
 Readela is a small, inspectable browser extension for reading long and
 multilingual text in the original page: paragraph direction, warm colours, a
 packaged script-aware font, size and spacing, and a bookmark where the reader
-stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
+stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome, Firefox and
+Microsoft Edge.
 
 - The project covers code, tests, packaging, release evidence, the store
   listing, privacy documents and later platforms.
@@ -45,7 +46,8 @@ stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
 - The repository owns code, tests, technical contracts, architecture,
   implementation evidence and release truth. Technical documents: `README.md`
   and, in `docs/`, `product-brief.md`, `architecture.md`,
-  `privacy-and-permissions.md`, `privacy-policy.md`, `store-listing.md`, the
+  `privacy-and-permissions.md`, `privacy-policy.md`, `privacy-policy-edge.md`,
+  `store-listing.md`, the
   dated files in `evidence/` (newest first; a later file supersedes an earlier
   one) and the Preflight Records and light assertions in `project-preflight/`.
 - Chats, memory, prompts, summaries and handoffs are working context, not
@@ -67,13 +69,15 @@ stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
   bookmarks; a bookmark never holds text, a title or the conversation address.
 - Permissions: host access to the two sites and `storage` only. A new
   permission, host, site adapter or platform updates
-  `docs/privacy-and-permissions.md` and `docs/privacy-policy.md` in the same
-  change.
+  `docs/privacy-and-permissions.md`, `docs/privacy-policy.md` and
+  `docs/privacy-policy-edge.md` in the same change.
 - Readela Sans is Inter (Latin) and Vazirmatn (Persian, Arabic), packaged
   (DEC-142). There is one event-driven bookmark write authority, in the
   background component (DEC-144).
-- Next platforms: Microsoft Edge, then Safari (DEC-104), reusing `src/core`,
-  never as separate products.
+- Microsoft Edge takes the Chrome package unchanged (DEC-116). Its store text
+  and privacy policy name no other browser, which Microsoft's policies ask.
+- Next platform: Safari (DEC-104), reusing `src/core`, never as a separate
+  product.
 - The popup is in English; store copy, `README.md` and privacy text are in
   Australian English. The store pages are also in Persian and Arabic, which
   follow the English text (`docs/store-listing.md`).
@@ -153,7 +157,8 @@ stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome and Firefox.
 
 - `npm test` gates every change. Changes to `src/content`, `src/page`,
   `src/browser`, `src/background` or the stylesheet also need
-  `npm run test:e2e` in Chrome, and in Firefox where browsers differ.
+  `npm run test:e2e` in Chrome, and in Firefox where browsers differ. The hosted
+  checks run it in Microsoft Edge too.
 - A change that can alter a settled page's cost (content script, observers,
   bookmarks) needs the matched `test/perf` benchmark before and after, in a
   dated evidence file (DEC-144).

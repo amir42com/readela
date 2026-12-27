@@ -2,7 +2,7 @@
 
 **Readela by Amir42** is a small reading-comfort extension that makes long and
 multilingual text easier to read within the original page. It supports ChatGPT
-(`chatgpt.com`) and Claude (`claude.ai`), in Chrome and Firefox, and from
+(`chatgpt.com`) and Claude (`claude.ai`), in Chrome, Microsoft Edge and Firefox, and from
 version 0.4.0 in Firefox for Android (version 142 or newer), on the mobile web
 versions of the two sites.
 
@@ -18,7 +18,8 @@ place for where you stopped.
 Install Readela from the
 [Chrome Web Store](https://chromewebstore.google.com/detail/readela/bmdgcjmdaliachiboghdeeodlkbjojlf)
 or from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/readela/)
-(AMO), which also serves Firefox for Android. The dated evidence under
+(AMO), which also serves Firefox for Android. A page on Microsoft Edge Add-ons is
+in preparation; Edge takes the same package as Chrome. The dated evidence under
 `docs/evidence/` records which version was submitted to which store and what
 each store reported; the managerial system owns the current release status. The
 packages in this repository can also be built and loaded for development, as
@@ -94,6 +95,10 @@ Linux, on synthetic pages. On 2026-12-23 the owner tried its build and reported
 that everything is good; that is a report, not part of the automated evidence.
 The dated evidence says exactly what ran.
 
+Version 0.5.1 passed the same automated checks in Microsoft Edge 159 on Linux on
+2026-12-27, with the package released for Chrome. It has not been tried on a
+signed-in conversation in Edge.
+
 Automated checks of version 0.3.0, in Chrome 154.0.8037.98 and Firefox 157.0
 on Windows 11:
 
@@ -128,6 +133,8 @@ they differ:
 
 - [docs/evidence/2026-12-27-readela-defect-review.md](docs/evidence/2026-12-27-readela-defect-review.md)
   (seven defects found in a review of 0.5.1, corrected after it)
+- [docs/evidence/2026-12-27-readela-microsoft-edge.md](docs/evidence/2026-12-27-readela-microsoft-edge.md)
+  (Microsoft Edge: the released package in it, and its listing)
 - [docs/evidence/2026-12-26-readela-0.5.1-release.md](docs/evidence/2026-12-26-readela-0.5.1-release.md)
   (0.5.1: the store pages in Persian and Arabic)
 - [docs/evidence/2026-12-23-readela-0.5.0-release.md](docs/evidence/2026-12-23-readela-0.5.0-release.md)
@@ -186,6 +193,11 @@ Chrome loads a directory, not the archive; unzip the archive first if you
 received only that. This is not a Chrome Web Store installation. If the store
 version of Readela is installed in the same profile, turn it off on that page
 while the unpacked one is on: two copies would both mark the same page.
+
+### Microsoft Edge: load unpacked (development install)
+
+The same directory works in Edge: open `edge://extensions`, turn on **Developer
+mode**, choose **Load unpacked** and select `dist/chrome`.
 
 ### Firefox: temporary add-on (development install)
 
@@ -276,7 +288,8 @@ licences are in every package next to the fonts, and
 [src/fonts/README.md](src/fonts/README.md) records their sources, versions
 and digests.
 
-Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md). Technical
+Privacy policy: [docs/privacy-policy.md](docs/privacy-policy.md), and
+[docs/privacy-policy-edge.md](docs/privacy-policy-edge.md) for Microsoft Edge. Technical
 controls and how they are verified:
 [docs/privacy-and-permissions.md](docs/privacy-and-permissions.md).
 
@@ -317,8 +330,8 @@ controls and how they are verified:
 - Saving without a selection takes the first paragraph that begins in
   view. When one long paragraph fills the screen it takes that one. To choose
   exactly, select some text in the paragraph.
-- The commands have no key until you assign one, and Chrome and Firefox
-  each keep their own. Given by key, a command shows no message when it
+- The commands have no key until you assign one, and each browser keeps its
+  own. Given by key, a command shows no message when it
   cannot do what was asked (nothing to save, no place to return to); the
   popup does.
 - There is no button for your place in the page itself. Readela adds no
@@ -368,13 +381,15 @@ npm run source-package   # source archive of the current commit, for review
 npm run store-images     # store listing images from the built extension
 npm run browsers:firefox # one-time: download Firefox for the tests into .cache/
 npm run test:e2e         # real Chrome and Firefox, temporary profiles
+                         # (add -- --browser edge for Microsoft Edge)
                          # (add -- --browser firefox --without-navigation for the path Firefox 140-146 take)
 npm run perf -- idle     # what a page costs, measured in Chrome (see test/perf/run.mjs)
 npm run perf:check       # fails when the extension takes more than its limits
 ```
 
 `npm run test:e2e` uses the installed Chrome (or `READELA_CHROME`) and the
-Firefox in `.cache/` (or `READELA_FIREFOX`). It never uses an existing browser
+Firefox in `.cache/` (or `READELA_FIREFOX`); with `--browser edge`, the installed
+Microsoft Edge (or `READELA_EDGE`). It never uses an existing browser
 profile. Add `-- --live` to also open the real signed-out start pages; nothing
 is typed or sent there.
 
@@ -382,7 +397,7 @@ The suite is divided into parts that run at the same time, each in a browser of
 its own. `npm run test:e2e -- --browser chrome --part popup` runs one of them;
 `--part popup,claude` runs two and `--jobs 2` sets how many run at once. The
 parts are listed at the top of `test/e2e/run.mjs`. The unit tests, the type
-check, the build, the limits and the suite in both browsers also run on GitHub
+check, the build, the limits and the suite in the three browsers also run on GitHub
 for every pull request
 (`.github/workflows/tests.yml`).
 
@@ -401,7 +416,7 @@ npm run package   # dist/chrome, dist/firefox and dist/packages/*.zip
   byte-for-byte with Node.js 20.20.2; the bundler output does not depend on
   the operating system.
 - `dist/firefox/` is the content of the Firefox package and `dist/chrome/`
-  the content of the Chrome package; they differ in `manifest.json` and in
+  the content of the Chrome package, which Microsoft Edge takes as well; they differ in `manifest.json` and in
   how `content.css` names the packaged fonts. Each has 24 files.
 - The archives are written by `scripts/lib/zip.mjs` with sorted entries and a
   fixed timestamp, so the same files give the same archive bytes. If an

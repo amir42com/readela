@@ -1,7 +1,7 @@
 # Store listing kit: Readela 0.5.1
 
-One source for everything entered into the Chrome Web Store and Firefox
-Add-ons (AMO) dashboards. Every statement here must stay true of the packaged
+One source for everything entered into the Chrome Web Store, Firefox Add-ons
+(AMO) and Microsoft Edge Add-ons dashboards. Every statement here must stay true of the packaged
 extension; when the product changes, this file, the privacy policy and the
 manifest change in the same release.
 
@@ -20,17 +20,17 @@ without notice, so a label is matched by what it asks for.
 
 | | |
 | --- | --- |
-| Name as shown | Readela (manifest `name` and `short_name`) |
-| Version | 0.5.1. It is submitted to the Chrome Web Store only: Firefox Add-ons takes the text of a page without a new version, so 0.5.0 stays the version there |
+| Name as shown | Readela, up to 0.5.1. From the next version, the Store title below |
+| Version | 0.5.1. It is submitted to the Chrome Web Store only: Firefox Add-ons takes the text of a page without a new version, so 0.5.0 stays the version there. Microsoft Edge Add-ons starts with it |
 | Publisher / developer | Amir42 |
 | Author | Amir |
 | Homepage | https://amir42.com |
 | Source code | https://github.com/amir42com/readela |
 | Support | https://github.com/amir42com/readela/issues · hello@amir42.com |
-| Privacy policy | https://github.com/amir42com/readela/blob/main/docs/privacy-policy.md |
+| Privacy policy | https://github.com/amir42com/readela/blob/main/docs/privacy-policy.md; for Microsoft Edge https://github.com/amir42com/readela/blob/main/docs/privacy-policy-edge.md |
 | License | MIT |
 | Supported sites | chatgpt.com, claude.ai |
-| Supported browsers | Chrome 121 or newer; Firefox 140 or newer (desktop); Firefox for Android 142 or newer (from 0.4.0) |
+| Supported browsers | Chrome 121 or newer; Microsoft Edge 121 or newer, with the Chrome package; Firefox 140 or newer (desktop); Firefox for Android 142 or newer (from 0.4.0) |
 | Permissions | `storage`; content script on `https://chatgpt.com/*` and `https://claude.ai/*`. The same since 0.2.1: the update asks the reader for nothing new |
 | Background component | one file, `background.js` (a service worker in Chrome, a script that is not kept running in Firefox): passes the three commands to the page, is the one writer of the stored places, and opens the first page once after an install |
 | Commands | `bookmark`, `bookmark-return`, `bookmark-remove`; no key suggested, the reader may assign one in the browser. Firefox for Android has no commands; there my place is used from the popup |
@@ -41,6 +41,28 @@ without notice, so a label is matched by what it asks for.
 | Chrome Web Store item | `bmdgcjmdaliachiboghdeeodlkbjojlf` |
 | Firefox add-on ID | readela@amir42.com (slug `readela`) |
 | Price | Free |
+
+### Store title (from the next version)
+
+The product is called Readela. In a store a new reader does not know the name, so
+the title adds what it does; the Persian and Arabic ones begin with what readers
+of these languages look for, right-to-left (the owner's decision of 2026-12-27).
+Version 0.5.1 is published under the name Readela alone, and nothing here is
+entered for it.
+
+The title is the manifest `name`, kept in `src/_locales/<language>/messages.json`.
+The Chrome Web Store and Microsoft Edge Add-ons take it from the package. Firefox
+Add-ons does not take it for an add-on it already has: there it is typed on the
+product page. The limit is 45 characters, the smallest among the stores. The
+browser shows the same title in its list of extensions and when it asks to
+install; the toolbar button and `short_name` stay Readela.
+
+| Language | Title | Characters |
+| --- | --- | --- |
+| English | Readela: Easy Reading for AI Chats | 34 |
+| Persian | راست‌چین و خوانا: چت هوش مصنوعی با Readela | 42 |
+| Arabic | من اليمين إلى اليسار لمحادثات AI مع Readela | 43 |
+| Persian, typed on Firefox Add-ons | راست چین و خوانا: چت هوش مصنوعی با Readela | 42 |
 
 ### Short summary (one sentence, 121 characters)
 
@@ -470,7 +492,7 @@ describes what the public version does not do.
 
 | Field | Action |
 | --- | --- |
-| Name | Leave as it is: Readela |
+| Name | For 0.5.0 and 0.5.1: Readela. With the next version: the Store title above, in English, and in Persian the one typed on Firefox Add-ons |
 | Add-on URL (slug) | Leave as it is: readela |
 | Summary (max 250 characters) | Replace with the Short summary above |
 | Description | Replace with the Description above |
@@ -525,3 +547,140 @@ package.
 
   Result: dist/firefox/ (21 files in 0.5.0, 24 from 0.5.1) is the content of the submitted package, and dist/packages/readela-0.5.0-firefox.zip is the archive. The archive is written with sorted entries and a fixed timestamp, so the same files give the same bytes; if the archive bytes differ in another environment, the extracted files are what to compare. The fonts under fonts/ are copied unchanged from src/fonts/, where README.md records their upstream sources, versions and SHA-256 digests.
   ```
+
+## Microsoft Edge Add-ons
+
+Not submitted yet. The steps below are for a first submission, in Partner Center
+at https://partner.microsoft.com/dashboard/microsoftedge. Limits and field names
+are those of Microsoft's documentation as read on 2026-12-27
+([publishing](https://learn.microsoft.com/en-us/microsoft-edge/extensions/publish/publish-extension),
+[policies](https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies)).
+
+Two of Microsoft's policies shape the text:
+
+- **1.1.2:** an extension "must not reference other browsers". The description,
+  the notes and the images entered here therefore name none.
+- **1.5.2:** the privacy policy "should primarily refer to the Microsoft Edge
+  browser and not other browsers". Edge has its own page for it,
+  `docs/privacy-policy-edge.md`.
+
+### 0. Developer account
+
+Once, and free of charge: sign in with a personal Microsoft account (or GitHub)
+at https://partner.microsoft.com/dashboard/microsoftedge/public/login and
+register for the Microsoft Edge program. Account type **Individual** (it cannot be
+changed later), publisher display name **Amir42**. The agreement is the owner's
+to read and accept.
+
+### 1. Package
+
+**Create new extension**, then upload `readela-0.5.1-chrome.zip` from the release
+`v0.5.1`, SHA-256
+`191544c17f02be186ded01a1f5705a01fd5add5da4210939c4249c0f297c40aa`. Edge takes the
+Chrome package byte for byte; there is no package of its own.
+
+### 2. Availability
+
+Visibility **Public**; markets as they are (all).
+
+### 3. Properties
+
+| Field | Value |
+| --- | --- |
+| Category | Accessibility. If the list does not have it, Productivity |
+| Website | https://amir42.com |
+| Support contact detail | https://github.com/amir42com/readela/issues |
+| Mature content | not ticked |
+
+### 4. Privacy
+
+| Field | Value |
+| --- | --- |
+| Single purpose description | The one under Chrome Web Store, part 3 |
+| Permission justification | The Storage and Host permission texts above |
+| Remote code | "No, I am not using remote code" |
+| Data usage | **Website content**, if the list has it, and nothing else, for the reasons given under Chrome Web Store, part 3. Then the certifications |
+| Privacy policy URL | https://github.com/amir42com/readela/blob/main/docs/privacy-policy-edge.md |
+
+### 5. Store listings
+
+Name and short description come from the package. English is filled in first;
+Persian and Arabic are added with **Add a language** if they are not in the table
+already.
+
+| Field | Value |
+| --- | --- |
+| Description (250 to 10,000 characters) | The Description above in that language, with its line that names browsers replaced by the line below |
+| Extension logo | `docs/store-images/logo-300.png` (300x300) |
+| Small promotional tile | `docs/store-images/promo-small-440x280.png` |
+| Large promotional tile | empty; it is optional |
+| Screenshots (at most 6) | The five images of that language, in order |
+| Video | empty |
+| Search terms (at most 7 terms, 30 characters each, 21 words together) | The terms below, in English only |
+
+The logo, the tile and the images can be given to another language with
+**Duplicate**; the images of Persian and Arabic are their own.
+
+The line that replaces the one with browsers, in English:
+
+```text
+Works on chatgpt.com and claude.ai.
+```
+
+In Persian:
+
+```text
+روی chatgpt.com و claude.ai کار می‌کند. پنجره تنظیمات افزونه به زبان انگلیسی است.
+```
+
+In Arabic:
+
+```text
+يعمل على chatgpt.com وclaude.ai. نافذة إعدادات الإضافة باللغة الإنجليزية.
+```
+
+After saving the Persian text, look at it: if words run together, the dashboard
+has removed the zero-width non-joiner, as Firefox Add-ons does, and the text for
+Firefox Add-ons is used with the same line replaced.
+
+Search terms:
+
+```text
+reading comfort
+readable font
+dark reading theme
+right to left text
+RTL Persian Arabic
+ChatGPT reader
+Claude reader
+```
+
+### 6. Notes for certification
+
+```text
+Readela has a content script on https://chatgpt.com/* and https://claude.ai/*, a popup, one page opened once after install and a small background script. No server or network access; code not minified; no remote code. Permissions: storage and the two sites.
+
+No account is needed for the extension. chatgpt.com works signed out. claude.ai needs an account of that site; the extension does the same there.
+
+How to test:
+1. Open https://chatgpt.com, ask for a long answer with a list, and open the Readela popup.
+2. Pick Comfort, Paper or Night, then open Adjust and change Text width: the text of the answer changes; code and the site's controls do not.
+3. Ask for a Persian or Arabic answer with English terms: those paragraphs read right-to-left.
+4. Choose Save my place, scroll away, then Return to my place.
+5. Switch Readela off: the page returns to normal.
+
+A conversation that was open before the installation has to be reloaded once; the popup says so.
+
+Fonts: three unmodified files under the SIL Open Font License (Inter 4.1, Vazirmatn 33.003), available to the two sites only.
+
+Source: https://github.com/amir42com/readela
+```
+
+**Publish** submits it. Certification takes up to seven business days, and the
+extension is public as soon as it passes.
+
+### After it is public
+
+The other places that list the browsers change then, not before: the Description
+of the other two stores (in the next release that touches them), the README, the
+description of the repository, and the Readela page of amir42.com.
