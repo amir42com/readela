@@ -8,6 +8,7 @@ import {
   SPACING_CHOICES,
   WIDTH_CHOICES,
   changesPage,
+  isOnFor,
   lookOf,
   normalizePreferences,
   resolveDirection,
@@ -78,12 +79,28 @@ test("text width starts unchanged, also for a reader whose choices were stored b
   for (const width of WIDTH_CHOICES) assert.equal(normalizePreferences({ width }).width, width);
   for (const unknown of [undefined, "Wide", 60, null]) assert.equal(normalizePreferences({ width: unknown }).width, "page");
   const stored = { version: 2, enabled: true, direction: "auto", theme: "paper", font: "sans", size: "125", spacing: "1.75" };
-  assert.deepEqual(normalizePreferences(stored), { ...stored, width: "page" });
+  assert.deepEqual(normalizePreferences(stored), { ...stored, width: "page", off: [] });
+});
+
+test("Readela is on for every site until it is switched off for one; what is stored is a short list of site names", () => {
+  assert.deepEqual(normalizePreferences({}).off, []);
+  const preferences = normalizePreferences({ off: ["gemini", "claude", "gemini"] });
+  assert.deepEqual(preferences.off, ["claude", "gemini"], "each once, in one order");
+  assert.deepEqual(["chatgpt", "claude", "gemini"].map((site) => isOnFor(preferences, site)), [true, false, false]);
+  assert.equal(isOnFor(normalizePreferences({ enabled: false }), "chatgpt"), false, "off altogether is off everywhere");
+  for (const raw of ["claude", { claude: true }, [7, null, "", "Claude", "https://claude.ai/chat/1", "a b"], null]) {
+    assert.deepEqual(normalizePreferences({ off: raw }).off, [], JSON.stringify(raw));
+  }
+  const many = Array.from({ length: 60 }, (_, index) => `site${String.fromCharCode(97 + (index % 26))}${index < 26 ? "" : "x"}`);
+  assert.equal(normalizePreferences({ off: many }).off.length, 20);
+  // It is no look and no reading aspect.
+  assert.equal(lookOf({ ...LOOKS.paper, off: ["claude"] }), "paper");
+  assert.equal(changesPage(normalizePreferences({ direction: "page", off: ["claude"] })), false);
 });
 
 test("a look sets every aspect but the direction, and is known by what it set", () => {
   assert.deepEqual(Object.keys(LOOKS), ["original", "comfort", "paper", "night"]);
-  const aspects = Object.keys(DEFAULT_PREFERENCES).filter((name) => !["version", "enabled", "direction"].includes(name));
+  const aspects = Object.keys(DEFAULT_PREFERENCES).filter((name) => !["version", "enabled", "direction", "off"].includes(name));
   for (const [name, look] of Object.entries(LOOKS)) {
     assert.deepEqual(Object.keys(look).sort(), [...aspects].sort(), name);
     // Every value of a look is one the settings know.

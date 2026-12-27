@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Readela fixture: Gemini conversation</title>
+    <link rel="icon" href="data:," />
+    <!--
+      A synthetic conversation page written for these tests. It contains no
+      real conversation. It reproduces, by element and attribute names only,
+      the structure observed on the site on 2026-12-27, and for a list, a code
+      block, a table and mathematics (none was in a conversation observed)
+      the structure described publicly in 2026:
+
+      - the conversation is in <chat-window>; it scrolls in an
+        <infinite-scroller>, which is a container named chat-area; the
+        document does not scroll. Nothing lies over the top of that region;
+      - a turn (the reader's message and the reply to it) is a
+        div.conversation-container whose id is hexadecimal. Other elements of
+        the page have an id as well;
+      - the reader's message is a <user-query>: paragraphs with dir="auto" and
+        a heading for screen readers in .query-text;
+      - a reply's text is .markdown in <message-content>. That root is as wide
+        as the region that scrolls and carries the site's own dir; every block
+        in it has a widest width of 708px and stands in the middle. In a
+        region of 756px or less a block reaches both edges and has 24px of
+        padding instead. The wrapper of a table is as wide as the root;
+      - many elements of the site's own are inline, or make no box;
+      - a row of the sidebar is a <gem-nav-list-item data-test-id=conversation>
+        that holds the link; the site's own navigation uses the same element
+        without that attribute;
+      - the composer is a contenteditable in <rich-textarea>, outside any form.
+    -->
+    <style>
+      html, body { height: 100%; }
+      body { margin: 0; overflow: hidden; font: 17px/24px "Google Sans", system-ui, sans-serif; color: #1f1f1f; background: #fff; }
+      @media (prefers-color-scheme: dark) { body { color: #e3e3e3; background: #131314; } }
+      main { display: flex; height: 100%; }
+      side-navigation-v2, conversations-list, chat-window-content { display: contents; }
+      bard-sidenav { box-sizing: border-box; flex: none; width: 288px; padding: 12px 9px; }
+      gem-nav-list-item { position: relative; display: block; width: 270px; }
+      gem-nav-list-item a { position: relative; display: flex; align-items: center; box-sizing: border-box; height: 32px; padding: 0 8px; overflow: hidden; border-radius: 16px; color: inherit; font-size: 14px; text-decoration: none; }
+      gem-nav-list-item a.is-active { background: rgb(128 128 128 / 0.15); }
+      chat-window { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      #chat-history { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+      infinite-scroller { flex: 1; position: relative; display: flex; flex-direction: column; box-sizing: border-box; padding: 72px 12px 24px; overflow: hidden scroll; container: chat-area / inline-size; }
+      .conversation-container { display: flex; flex-direction: column; flex: none; margin-bottom: 24px; }
+      user-query { display: flex; justify-content: center; }
+      user-query-content { box-sizing: border-box; width: 100%; max-width: 708px; padding: 20px 0; }
+      .bubble { width: fit-content; max-width: 452px; margin-inline-start: auto; padding: 12px 16px; border-radius: 24px; background: #e9eef6; }
+      @media (prefers-color-scheme: dark) { .bubble { background: #333537; } }
+      .query-text { position: relative; overflow: hidden; }
+      .query-text p { margin: 0; white-space: pre-wrap; }
+      .cdk-visually-hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); }
+      model-response { display: block; }
+      .markdown { display: block; }
+      .markdown > * { max-width: 708px; margin: 0 auto 16px; }
+      .markdown > .code-frame { box-sizing: border-box; max-width: 740px; padding-inline: 8px; }
+      .markdown > .horizontal-scroll-wrapper { max-width: none; margin-inline: 0; overflow-x: auto; }
+      .markdown > .horizontal-scroll-wrapper table { width: max-content; min-width: min(708px, 100%); margin-inline: auto; border-collapse: collapse; }
+      .markdown > :is(ul, ol) { padding-inline-start: 32px; }
+      .markdown > blockquote { padding-inline-start: 24px; border-inline-start: 4px solid #8888; }
+      .markdown li p, .markdown blockquote p { margin: 0; }
+      .markdown h3 { font-size: 20px; line-height: 28px; }
+      @container chat-area (max-width: 756px) {
+        .markdown > * { padding-inline: 24px; }
+        .markdown > :is(ul, ol) { padding-inline-start: 56px; }
+        .markdown > blockquote { padding-inline-start: 56px; }
+        .markdown > .horizontal-scroll-wrapper { padding-inline: 0; }
+      }
+      .code-block { overflow: hidden; border-radius: 16px; background: #f0f4f9; }
+      .code-block .head { display: flex; justify-content: space-between; padding: 8px 16px; font-size: 14px; }
+      .code-block pre { margin: 0; padding: 0 16px 16px; overflow: auto; font: 14px/20px ui-monospace, Consolas, monospace; }
+      .hljs-keyword { color: #8430ce; }
+      @media (prefers-color-scheme: dark) { .code-block { background: #1e1f20; } .hljs-keyword { color: #c58af9; } }
+      code { font-family: ui-monospace, Consolas, monospace; }
+      p code { padding: 2px 6px; border-radius: 6px; background: #f0f4f9; }
+      @media (prefers-color-scheme: dark) { p code { background: #282a2c; } }
+      td, th { padding: 8px 12px; border: 1px solid #8884; text-align: start; }
+      .katex { font-family: "Times New Roman", serif; }
+      .math-block { overflow-x: auto; text-align: center; }
+      .actions { max-width: 708px; margin: 0 auto; }
+      input-container { flex: none; display: block; padding: 8px 12px 24px; }
+      rich-textarea { display: block; position: relative; max-width: 708px; margin: 0 auto; }
+      .ql-editor { min-height: 24px; }
+      .ql-editor p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <chat-app><main class="chat-app">
+      <side-navigation-v2>
+        <bard-sidenav id="g-nav">
+          <mat-nav-list role="navigation">
+            <gem-nav-list-item><a id="g-row-new" href="/app"><span>New chat</span></a></gem-nav-list-item>
+          </mat-nav-list>
+          <conversations-list><mat-nav-list role="navigation" id="g-rows">
+            <gem-nav-list-item data-test-id="conversation" data-conversation-id="c_a1b2c3d4e5f60718"><a class="is-active" aria-current="page" id="g-row-this" href="/app/a1b2c3d4e5f60718"><span id="g-row-this-title">React چیست؟</span></a></gem-nav-list-item>
+            <gem-nav-list-item data-test-id="conversation" data-conversation-id="c_a1b2c3d4e5f60799"><a id="g-row-other" href="/app/a1b2c3d4e5f60799?pageId=none"><span>Another</span></a></gem-nav-list-item>
+          </mat-nav-list></conversations-list>
+        </bard-sidenav>
+      </side-navigation-v2>
+
+      <chat-window>
+        <chat-window-content><div id="chat-history" class="chat-history-scroll-container">
+          <infinite-scroller class="chat-history" data-test-id="chat-history-container" id="g-scroller">
+
+            <div class="conversation-container message-actions-hover-boundary" id="5f60718a1b2c3d4e">
+              <user-query id="g-user"><span class="user-query-container"><user-query-content class="user-query-container"><div class="bubble" id="g-bubble">
+                <div class="query-text" dir="ltr"><h5 class="cdk-visually-hidden screen-reader-user-query-label">You said</h5><p class="query-text-line" dir="auto" id="g-user-p">React را به زبان ساده توضیح بده.</p><p class="query-text-line" dir="auto" id="g-user-p-2">با یک مثال کوتاه.</p></div>
+              </div></user-query-content></span></user-query>
+              <model-response><div><response-container><div class="response-container"><div class="presented-response-container"><div class="response-content"><model-response-content><div class="collapsible-content-wrapper">
+                <structured-content-container class="model-response-text"><div class="container">
+                  <message-content id="message-content-id-r_5f60718a1b2c3d4e"><div class="markdown markdown-main-panel md-content" id="g-md-fa" dir="ltr" aria-live="off" aria-busy="false">
+                    <h3 id="g-h-fa" data-path-to-node="0">React چیست و چه مزیتی دارد؟</h3>
+                    <p id="g-p-en-start" data-path-to-node="1">React یک کتابخانهٔ JavaScript برای ساختن رابط کاربری است که صفحه را از قطعه‌های کوچک و مستقل می‌سازد و فقط همان بخشی را که تغییر کرده دوباره نشان می‌دهد.</p>
+                    <p id="g-p-inline" data-path-to-node="2">برای شروع <code id="g-inline-code">npm create vite</code> را اجرا کنید؛ راهنما در <a id="g-link" href="https://react.dev/learn">https://react.dev/learn</a> است.</p>
+                    <ul id="g-ul-fa" data-path-to-node="3">
+                      <li><p id="g-li-fa-1">کامپوننت‌ها قطعه‌های مستقل صفحه هستند.</p></li>
+                      <li><p id="g-li-fa-2">State داده‌ای است که تغییر می‌کند.</p></li>
+                    </ul>
+                    <blockquote id="g-quote" data-path-to-node="4"><p id="g-quote-p">UI تابعی از state است.</p></blockquote>
+                    <response-element><code-block id="g-code-frame"><div class="code-block" id="g-code-group"><div class="head"><span id="g-code-label">JavaScript</span><button id="g-code-copy" type="button">Copy</button></div><pre id="g-pre"><code id="g-code"><span class="hljs-keyword" id="g-code-keyword">const</span> name = "Readela"; // نام</code></pre></div></code-block></response-element>
+                    <div class="code-frame md-has-block-component" id="g-code-frame-2"><response-element><code-block><div class="code-block"><div class="head"><span>Bash</span></div><pre id="g-pre-2"><code>npm run dev</code></pre></div></code-block></response-element></div>
+                    <p id="g-p-math" data-path-to-node="6">رابطهٔ <span class="math-inline" data-math="a^2"><span class="katex" id="g-math">a^2 + b^2 = c^2</span></span> را به یاد دارید.</p>
+                    <div class="math-block" data-math="E" id="g-math-block"><span class="katex">E = mc^2</span></div>
+                    <hr id="g-hr" />
+                    <div class="horizontal-scroll-wrapper md-has-block-component" id="g-table-scroll"><div class="table-block-component"><response-element><table-block><div class="table-block has-export-button"><div class="table-content">
+                      <table id="g-table"><thead><tr><td id="g-th"><strong>مفهوم</strong></td><td><strong>توضیح</strong></td></tr></thead><tbody><tr><td><span>state</span></td><td><span>دادهٔ متغیر</span></td></tr></tbody></table>
+                    </div><div class="table-footer"><button id="g-export" type="button">Export to Sheets</button></div></div></table-block></response-element></div></div>
+                    <p id="g-p-last" data-path-to-node="9">اگر بخواهید یک مثال کامل می‌نویسم.</p>
+                  </div></message-content>
+                </div></structured-content-container>
+              </div></model-response-content></div></div></div></response-container></div></model-response>
+              <div class="actions"><button type="button" id="g-like">Good response</button></div>
+            </div>
+
+            <div class="conversation-container message-actions-hover-boundary" id="60718a1b2c3d4e5f">
+              <user-query><span class="user-query-container"><user-query-content class="user-query-container"><div class="bubble">
+                <div class="query-text" dir="ltr"><h5 class="cdk-visually-hidden screen-reader-user-query-label">You said</h5><p class="query-text-line" dir="auto" id="g-user-en">Now in English, please.</p></div>
+              </div></user-query-content></span></user-query>
+              <model-response><div><response-container><div class="response-container"><div class="response-content"><model-response-content>
+                <structured-content-container class="model-response-text"><div class="container">
+                  <message-content id="message-content-id-r_60718a1b2c3d4e5f"><div class="markdown markdown-main-panel md-content" id="g-md-en" dir="ltr" aria-busy="false">
+                    <p id="g-p-en" data-path-to-node="0">React is a library for building user interfaces from small, separate parts.</p>
+                    <ul id="g-ul-en" data-path-to-node="1"><li><p id="g-li-en">A component is one of those parts.</p></li><li><p>State is what changes.</p></li></ul>
+                    <p id="g-p-en-2" data-path-to-node="2">Only what has changed is shown again.</p>
+                  </div></message-content>
+                </div></structured-content-container>
+              </model-response-content></div></div></response-container></div></model-response>
+            </div>
+
+          </infinite-scroller>
+        </div></chat-window-content>
+        <input-container>
+          <rich-textarea><div class="ql-editor textarea" id="g-input" contenteditable="true" role="textbox"><p id="g-input-p">React را توضیح بده</p></div></rich-textarea>
+          <p id="g-ui-p">Gemini ممکن است اشتباه کند.</p>
+        </input-container>
+      </chat-window>
+    </main></chat-app>
+  </body>
+</html>

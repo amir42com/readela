@@ -4,6 +4,7 @@
 
 :root {
   --cell: 32px;
+  --site: 28px;
   --button: 40px;
   --edge: 14px;
 }
@@ -29,7 +30,7 @@ header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px var(--edge) 10px;
+  padding: 12px var(--edge) 6px;
 }
 
 .name {
@@ -115,7 +116,7 @@ h1 {
 }
 
 #off-note {
-  padding: 4px var(--edge) 16px;
+  padding: 8px var(--edge) 16px;
   color: var(--quiet);
   line-height: 19px;
 }
@@ -126,7 +127,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 0 18px;
-  padding: 0 var(--edge) 8px;
+  padding: 0 var(--edge) 6px;
 }
 
 #sites[hidden] {
@@ -137,7 +138,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: var(--cell);
+  min-height: var(--site);
   font-weight: 500;
   cursor: pointer;
 }
@@ -201,7 +202,7 @@ h1 {
 
 .sample {
   position: relative;
-  height: 96px;
+  height: 80px;
   margin: 0 var(--edge) 12px;
   border-radius: 12px;
   overflow: hidden;
@@ -251,7 +252,7 @@ h1 {
 }
 
 .swatch {
-  height: 48px;
+  height: 44px;
   border-radius: 10px;
   font-size: 20px;
 }
@@ -307,7 +308,7 @@ h1 {
 
 #rows {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   padding: 0 var(--edge) 4px;
 }
 
@@ -462,7 +463,7 @@ h1 {
 /* The place in this conversation: one button that fits the moment. */
 
 #place {
-  margin-top: 8px;
+  margin-top: 4px;
   padding: 10px var(--edge) 12px;
   border-top: 1px solid var(--line);
 }
@@ -594,6 +595,7 @@ h1 {
 @media (pointer: coarse) {
   :root {
     --cell: 44px;
+    --site: 44px;
     --button: 48px;
   }
 

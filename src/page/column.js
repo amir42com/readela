@@ -38,13 +38,15 @@ export function createColumn(page) {
 
   const widening = () => state.preferences !== null && (state.preferences.width === "wide" || state.preferences.width === "full");
 
+  // A larger text would widen a block with a widest width of its own as well.
+  const resizing = () => state.preferences !== null && (state.preferences.width !== "page" || state.preferences.size !== "page");
+
   // Give a root of response text the mark its width is set by, or take it
   // away. Nothing is measured: a response that arrives is laid out with the
   // room already known.
   function setColumn(element, ours) {
-    if (ours && site.blockColumn) {
-      if (root.style.getPropertyValue(COLUMN_PROPERTY) === "") root.style.setProperty(COLUMN_PROPERTY, site.blockColumn);
-      setMark(element, MARK.column, "blocks");
+    if (site.blockColumn) {
+      setMark(element, MARK.column, ours && resizing() ? "blocks" : null);
     } else if (!ours || state.preferences.width === "page") {
       setMark(element, MARK.column, null);
     } else if (!element.hasAttribute(MARK.column)) {
@@ -83,7 +85,11 @@ export function createColumn(page) {
   // anything is written.
   function measureColumn(scope) {
     fresh = false;
-    if (site.blockColumn) return;
+    if (site.blockColumn) {
+      if (!resizing()) forget();
+      else if (root.style.getPropertyValue(COLUMN_PROPERTY) === "") root.style.setProperty(COLUMN_PROPERTY, site.blockColumn);
+      return;
+    }
     if (!widening()) {
       forget();
       return;

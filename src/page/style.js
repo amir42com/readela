@@ -123,11 +123,14 @@ export const PROTECTED = "pre, code, kbd, samp, var, math, .katex, mjx-container
 const TOKENS = `code, kbd, samp, [${MARK.token}]`;
 const IN_TOKENS = TOKENS.split(", ").map((token) => `${token} *`).join(", ");
 
+// The cells of a table's head, also where a site makes them ordinary cells.
+const HEADS = "th, thead td";
+
 const CONTAINERS = "ul, ol, table, blockquote";
 
 // Direct children of a reading surface that are part of the text flow without
 // being reading blocks; they follow the surface instead of becoming islands.
-export const FLOWING = "hr, br, math, .katex, .katex-display, mjx-container";
+export const FLOWING = "hr, br, math, .katex, .katex-display, .math-block, mjx-container";
 
 // How far a reading surface reaches beyond its text: above and below, and
 // what is added to that at the sides.
@@ -190,7 +193,7 @@ function themeRules() {
     // gives up backgrounds made for the site's own theme. What a part of the
     // text means stays visible: each kind has a token of its own.
     `:is(${prose}, ${prose} :not(${kept}, a, a *)) { color: var(--readela-text) !important; }`,
-    `:is(${prose}, ${prose} :not(${kept}, ${TOKENS}, th, mark))${unmarked} { background-color: transparent !important; }`,
+    `:is(${prose}, ${prose} :not(${kept}, ${TOKENS}, ${HEADS}, mark))${unmarked} { background-color: transparent !important; }`,
     `${prose} :is(a, a *):not(${kept}) { color: var(--readela-link) !important; }`,
     `${prose} a:not(${kept}) { text-decoration-line: underline !important; }`,
     // Inline code, keyboard and sample text, on every site alike: a colour, a
@@ -203,7 +206,7 @@ function themeRules() {
     // The shape says it where colours are the system's.
     `@media (forced-colors: active) { ${prose} :is(${TOKENS}):not(${kept}) { outline: 1px solid CanvasText !important; outline-offset: -1px !important; } }`,
     `${within}:is(table, thead, tbody, tfoot, tr, th, td):not(${kept}) { border-color: var(--readela-rule) !important; }`,
-    `${within}:is(th):not(${kept})${unmarked} { background-color: var(--readela-head) !important; }`,
+    `${within}:is(${HEADS}):not(${kept})${unmarked} { background-color: var(--readela-head) !important; }`,
     `${within}:is(blockquote):not(${kept}) { border-color: var(--readela-quote) !important; }`,
     // A site can draw the bar of a quotation as the border of a generated box.
     `${within}:is(blockquote):not(${kept})::before, ${within}:is(blockquote):not(${kept})::after { border-color: var(--readela-quote) !important; }`,
@@ -319,7 +322,7 @@ function blockWidthRules() {
         `html[${MARK.size}="${size}"] ${BLOCKS} > ${text} { ${SCALE_PROPERTY}: ${resolveTypography({ size }).scale}; max-inline-size: ${BLOCK_COLUMN} !important; }`,
     ),
     ...Object.entries(BLOCK_WIDTHS).map(
-      ([width, size]) => `html[${MARK.width}="${width}"] ${BLOCKS} > :is(${text}, hr, :has(pre)) { max-inline-size: ${size} !important; }`,
+      ([width, size]) => `html[${MARK.width}="${width}"] ${BLOCKS} > :is(${text}, hr, :has(pre)) { box-sizing: border-box !important; max-inline-size: ${size} !important; }`,
     ),
     // In a narrow region such a block reaches its edge and has the free space
     // inside: the ribbon of a saved place stands in it.

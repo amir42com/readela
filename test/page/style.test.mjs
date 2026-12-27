@@ -99,17 +99,37 @@ test("a saved conversation's row gets a small bookmark that takes no part in the
 });
 
 test("text width sets the roots of response text and nothing in them, within the room there is", () => {
-  const lines = buildCss().split("\n").filter((line) => line.includes("data-readela-width"));
+  const lines = buildCss().split("\n").filter((line) => line.includes("data-readela-width") && !line.includes('"blocks"] >'));
   const sized = Object.fromEntries(lines.map((line) => [line.match(/width="(\w+)"/)[1], line]));
   assert.deepEqual(Object.keys(sized), ["narrow", "wide", "full"]);
   // A root that is not the conversation's column can be narrowed, never widened.
-  assert.ok(sized.narrow.startsWith('html[data-readela-width="narrow"] [data-readela-column] {'));
+  assert.ok(sized.narrow.startsWith('html[data-readela-width="narrow"] [data-readela-column]:not([data-readela-column="blocks"]) {'));
   assert.ok(sized.wide.startsWith('html[data-readela-width="wide"] [data-readela-column=""] {'));
   assert.ok(sized.full.startsWith('html[data-readela-width="full"] [data-readela-column=""] {'));
   // Without a measured room the site's column is the width.
   assert.ok(sized.narrow.includes(" inline-size: min(100%, 36rem) "));
   assert.ok(sized.wide.includes(" inline-size: max(100%, min(var(--readela-room, 0px), 60rem)) "));
   assert.ok(sized.full.includes(" inline-size: max(100%, var(--readela-room, 0px)) "));
+});
+
+test("where each block has a column of its own, width and size set the blocks: the same widths, and a larger text in a column no wider", () => {
+  const lines = buildCss().split("\n").filter((line) => line.includes('[data-readela-column="blocks"] >'));
+  const of = (choice) => lines.filter((line) => line.startsWith(`html[data-readela-${choice}"] `));
+  for (const size of SIZE_CHOICES.filter((choice) => choice !== "page")) {
+    const [rule, ...more] = of(`size="${size}`);
+    assert.equal(more.length, 0, size);
+    assert.ok(rule.includes(`--readela-scale: ${Number(size) / 100};`) && rule.includes("max-inline-size: calc(var(--readela-column) / var(--readela-scale, 1))"), size);
+  }
+  for (const [width, part] of [["narrow", "calc(36rem / "], ["wide", "calc(60rem / "], ["full", "100% - calc(5.5rem / "]]) {
+    const [rule, ...more] = of(`width="${width}`);
+    assert.equal(more.length, 0, width);
+    assert.ok(rule.includes(part), width);
+    // A table keeps the room the site gives it.
+    assert.ok(rule.includes(":not(table)"), width);
+    // Wide and Full are never narrower than the site's own column.
+    assert.equal(rule.includes("max(calc(var(--readela-column)"), width !== "narrow", width);
+  }
+  assert.equal(lines.length, SIZE_CHOICES.length - 1 + WIDTH_CHOICES.length - 1);
 });
 
 test("the saved place on the page is the ribbon its conversation has in the site's list", () => {
@@ -155,7 +175,7 @@ test("what a part of the text means keeps a token of its own, and a unit that st
     [":is(code, kbd, samp, [data-readela-token], code *, kbd *, samp *, [data-readela-token] *)", "--readela-code-text"],
     ["box-shadow: inset 0 0 0 1px", "--readela-code-line"],
     [":is(table, thead, tbody, tfoot, tr, th, td)", "--readela-rule"],
-    [":is(th)", "--readela-head"],
+    [":is(th, thead td)", "--readela-head"],
     [":is(blockquote):not([data-readela-island], [data-readela-island] *, pre, pre *, svg *) {", "--readela-quote"],
     // The bar of a quotation, where a site draws it as the border of a generated box.
     [":is(blockquote):not([data-readela-island], [data-readela-island] *, pre, pre *, svg *)::before,", "--readela-quote"],

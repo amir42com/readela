@@ -47,7 +47,9 @@ export async function dropAccess() {
 /** Register the content script for the optional sites, as the manifest describes it for the others. */
 export async function registerOptionalSites() {
   const { js, css, run_at: runAt } = api.runtime.getManifest().content_scripts[0];
-  const script = { id: SCRIPT, matches: optionalSites().origins, js, css, runAt };
+  // Firefox gives these files with their whole address and takes only their path.
+  const paths = (files) => files.map((file) => new URL(file, api.runtime.getURL("/")).pathname.slice(1));
+  const script = { id: SCRIPT, matches: optionalSites().origins, js: paths(js), css: paths(css), runAt };
   const known = await api.scripting.getRegisteredContentScripts({ ids: [SCRIPT] });
   await (known.length > 0 ? api.scripting.updateContentScripts([script]) : api.scripting.registerContentScripts([script]));
 }

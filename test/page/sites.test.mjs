@@ -13,9 +13,10 @@ import {
   THEMES,
   THEME_CHOICES,
   WIDTH_CHOICES,
+  conversationId,
 } from "../../src/core/index.js";
 import { COMMANDS } from "../../src/browser/shortcut.js";
-import { SITES, matchPatterns, siteFor } from "../../src/page/sites/index.js";
+import { SITES, matchPatterns, optionalPatterns, siteFor } from "../../src/page/sites/index.js";
 
 const readJson = (file) => JSON.parse(readFileSync(new URL(`../../src/manifest/${file}`, import.meta.url), "utf8"));
 const manifest = readJson("base.json");
@@ -27,8 +28,8 @@ const PAGE_FILES = readdirSync(new URL("../../src/page/", import.meta.url))
 const fixture = (name) => readFileSync(new URL(`../e2e/fixtures/${name}`, import.meta.url), "utf8");
 
 test("every site adapter satisfies the site contract", () => {
-  assert.deepEqual(SITES.map((site) => site.name), ["ChatGPT", "Claude"]);
-  assert.deepEqual(SITES.map((site) => site.id), ["chatgpt", "claude"]);
+  assert.deepEqual(SITES.map((site) => site.name), ["ChatGPT", "Claude", "Gemini"]);
+  assert.deepEqual(SITES.map((site) => site.id), ["chatgpt", "claude", "gemini"]);
   for (const site of SITES) {
     assert.ok(site.hosts.length > 0, site.name);
     for (const host of site.hosts) assert.match(host, /^[a-z0-9-]+(\.[a-z0-9-]+)+$/, `${site.name}: ${host}`);
@@ -37,7 +38,7 @@ test("every site adapter satisfies the site contract", () => {
     for (const required of ["scope", "exclude", "user", "prose", "capsule"]) {
       assert.ok(typeof site[required] === "string" && site[required].length > 0, `${site.name}.${required}`);
     }
-    for (const optional of ["within", "extraBlocks", "scroller", "turn", "order", "rows", "rowShown", "rowPlacement", "token"]) {
+    for (const optional of ["within", "extraBlocks", "scroller", "turn", "turnElement", "blockColumn", "order", "rows", "rowShown", "rowPlacement", "token"]) {
       if (optional in site) assert.ok(typeof site[optional] === "string" && site[optional].length > 0, `${site.name}.${optional}`);
     }
     assert.ok(site.conversation.length > 0, `${site.name}.conversation`);
@@ -56,7 +57,7 @@ test("every site adapter satisfies the site contract", () => {
 });
 
 test("the test conversations carry the hooks each adapter names, as observed on the sites", () => {
-  const pages = { chatgpt: fixture("conversation.html"), claude: fixture("claude-conversation.html") };
+  const pages = { chatgpt: fixture("conversation.html"), claude: fixture("claude-conversation.html"), gemini: fixture("gemini-conversation.html") };
   const hooks = {
     chatgpt: [
       'data-markdown-text-style="assistant-message"',
@@ -78,6 +79,16 @@ test("the test conversations carry the hooks each adapter names, as observed on 
       "data-row-main-button=",
       "data-row-key=",
       'aria-current="page"',
+    ],
+    gemini: [
+      "<chat-window>",
+      "<user-query",
+      "<message-content",
+      'class="markdown ',
+      "<code-block",
+      'class="conversation-container ',
+      'data-test-id="conversation"',
+      "max-width: 708px",
     ],
   };
   for (const site of SITES) {
@@ -102,11 +113,15 @@ test("the manifest requests exactly the supported hosts and nothing broader", ()
   assert.equal(manifest.content_scripts.length, 1);
   assert.deepEqual(manifest.content_scripts[0].matches, matchPatterns());
   assert.deepEqual(matchPatterns(), ["https://chatgpt.com/*", "https://claude.ai/*"]);
-  assert.deepEqual(manifest.permissions, ["storage"]);
+  // A site the reader allows separately is in no list the browser grants at install.
+  assert.deepEqual(manifest.optional_host_permissions, optionalPatterns());
+  assert.deepEqual(optionalPatterns(), ["https://gemini.google.com/*"]);
+  assert.deepEqual(manifest.permissions, ["storage", "scripting"]);
   for (const browser of ["chrome.json", "firefox.json"]) {
     const built = { ...manifest, ...readJson(browser) };
-    assert.deepEqual(built.permissions, ["storage"], browser);
-    for (const key of ["host_permissions", "optional_permissions", "optional_host_permissions"]) {
+    assert.deepEqual(built.permissions, ["storage", "scripting"], browser);
+    assert.deepEqual(built.optional_host_permissions, optionalPatterns(), browser);
+    for (const key of ["host_permissions", "optional_permissions"]) {
       assert.equal(key in built, false, `${browser}: ${key}`);
     }
   }
@@ -193,7 +208,7 @@ test("the page listens for no key to save with, and the popup records none", () 
 test("the page code creates no element and writes no markup", () => {
   // Readela's footprint in a page is attributes and custom properties. A
   // control of its own inside a site's interface would be an element.
-  for (const file of [...PAGE_FILES, "content/main.js", "page/sites/chatgpt.js", "page/sites/claude.js"]) {
+  for (const file of [...PAGE_FILES, "content/main.js", "page/sites/chatgpt.js", "page/sites/claude.js", "page/sites/gemini.js", "browser/access.js"]) {
     assert.doesNotMatch(
       source(file),
       /createElement|createTextNode|attachShadow|innerHTML|outerHTML|insertAdjacent|\.append\(|\.prepend\(|\.appendChild\(|\.insertBefore\(|document\.write/,
@@ -249,8 +264,8 @@ test("the popup offers the four looks first, and every setting under Adjust, whi
   // Every choice has a name to be read out, and Original comes first in every row.
   assert.ok([...html.matchAll(/<input type="radio"[^>]*>/g)].every((match) => /aria-label="[^"]+"/.test(match[0])));
   assert.equal(html.match(/value="page" aria-label="Original"/g).length, 6);
-  // Three places where something is said, each beside what it is about, and one that says what Readela does here.
-  assert.deepEqual([...html.matchAll(/id="([\w-]+)" role="status"/g)].map((match) => match[1]), ["state-note", "status", "place-note", "shortcut-note"]);
+  // Four places where something is said, each beside what it is about, and one that says what Readela does here.
+  assert.deepEqual([...html.matchAll(/id="([\w-]+)" role="status"/g)].map((match) => match[1]), ["state-note", "site-note", "status", "place-note", "shortcut-note"]);
   assert.match(script, /SETTINGS_FAILED = "Could not save your changes\."/);
 });
 
@@ -261,10 +276,32 @@ test("where Readela does nothing the popup says so plainly, and says what helps"
   assert.match(html, /<button type="button" id="reload">Reload this tab<\/button>/);
   // Reloading needs no permission, and happens for this button only.
   assert.equal(script.match(/reloadPage\(\)/g).length, 1);
-  assert.deepEqual(manifest.permissions, ["storage"]);
+  assert.doesNotMatch(source("browser/messages.js"), /permissions\./);
   // What the page can answer is what the popup has words for.
   const states = source("page/reader.js").match(/@returns \{((?:"\w+"(?: \| )?)+)\}/)[1].match(/\w+/g);
   for (const state of states) assert.match(script, new RegExp(`^  ${state}: "`, "m"), state);
+});
+
+test("every site has a switch in the popup; the site that needs access is asked for, there and on the first page, in answer to a press only", () => {
+  const html = source("ui/popup.html");
+  const script = source("ui/popup.js");
+  const switches = [...html.matchAll(/<label><input type="checkbox" role="switch" data-site="(\w+)" \/><span>([^<]+)<\/span><\/label>/g)];
+  assert.deepEqual(switches.map((match) => [match[1], match[2]]), SITES.map((site) => [site.id, site.name]));
+  assert.deepEqual([...html.matchAll(/data-opens="(\w+)" href="([^"]+)"/g)].map((match) => [match[1], match[2]]), SITES.map((site) => [site.id, `https://${site.hosts[0]}`]));
+  const asked = SITES.filter((site) => site.optional).map((site) => site.id);
+  assert.deepEqual([script.match(/ASKED_FOR = "(\w+)"/)[1]], asked);
+  // Nothing but these two pages asks, once each, and only for what the manifest names.
+  for (const file of ["ui/popup.js", "ui/welcome.js"]) assert.equal(source(file).match(/requestAccess\(\)/g).length, 1, file);
+  assert.match(source("ui/welcome.js"), /addEventListener\("click", async \(\) => \{\s*await requestAccess\(\);/);
+  for (const file of [...PAGE_FILES, "content/main.js", "background/main.js"]) assert.doesNotMatch(source(file), /requestAccess|permissions\.request/, file);
+  assert.doesNotMatch(source("browser/access.js"), /https?:/);
+});
+
+test("the routes of a conversation on Gemini, and what is none", () => {
+  const { conversation } = siteFor("gemini.google.com");
+  const id = (path) => conversationId(conversation, path);
+  for (const path of ["/app/a1b2c3d4e5f60718", "/u/1/app/a1b2c3d4e5f60718", "/gem/coding-partner/a1b2c3d4e5f60718", "/app/a1b2c3d4e5f60718/"]) assert.equal(id(path), "0:a1b2c3d4e5f60718", path);
+  for (const path of ["/app", "/", "/app/download", "/gems/view", "/share/a1b2c3d4e5f6", "/library"]) assert.equal(id(path), null, path);
 });
 
 test("popup and first page share their colours with the page; the popup has no fixed height and no word that can be cut", () => {
@@ -289,7 +326,7 @@ test("popup and first page share their colours with the page; the popup has no f
 test("the web-accessible resources are the packaged fonts and nothing else, for the supported hosts only", () => {
   const fonts = [...new Set(BUNDLED_FONTS.map((font) => font.file))];
   assert.deepEqual(fonts, ["fonts/Vazirmatn-NL-wght.woff2", "fonts/InterVariable.woff2", "fonts/InterVariable-Italic.woff2"]);
-  assert.deepEqual(manifest.web_accessible_resources, [{ resources: fonts, matches: matchPatterns() }]);
+  assert.deepEqual(manifest.web_accessible_resources, [{ resources: fonts, matches: [...matchPatterns(), ...optionalPatterns()] }]);
   for (const file of fonts) assert.ok(existsSync(new URL(`../../src/${file}`, import.meta.url)), `${file} is in the source tree`);
   // Each font travels with its licence, and the notes say where each came from.
   assert.deepEqual(FONT_LICENCES, ["fonts/OFL.txt", "fonts/Inter-LICENSE.txt"]);
@@ -307,7 +344,8 @@ test("the sidebar is marked only through the hook each adapter names, on the lin
   for (const site of SITES) {
     // A link with an address, by a data hook; on a site whose navigation uses
     // the same hook, only under a row of a conversation.
-    assert.match(site.rows, /^(\[data-[a-z-]+\] )?a\[data-[a-z-]+\]\[href\]$/, site.name);
+    assert.match(site.rows, /^(\[data-[a-z-]+(="conversation")?\] )?a(\[data-[a-z-]+\])?\[href\]$/, site.name);
+    assert.match(site.rows, /\[data-/, site.name);
     // A row is a link; the application shell stays excluded from everything else.
     assert.ok(site.exclude.includes("nav") && site.exclude.includes("aside"), site.name);
   }
@@ -338,7 +376,8 @@ test("the popup and the first page name a few outside addresses, as links that a
 test("site selection matches exact hosts only", () => {
   assert.equal(siteFor("chatgpt.com")?.name, "ChatGPT");
   assert.equal(siteFor("claude.ai")?.name, "Claude");
-  for (const host of ["www.claude.ai", "evil-claude.ai", "claude.ai.example.org", "chat.openai.com", "example.org", ""]) {
+  assert.equal(siteFor("gemini.google.com")?.name, "Gemini");
+  for (const host of ["www.claude.ai", "evil-claude.ai", "claude.ai.example.org", "chat.openai.com", "example.org", "google.com", "bard.google.com", ""]) {
     assert.equal(siteFor(host), null, host);
   }
 });

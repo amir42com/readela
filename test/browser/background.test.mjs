@@ -9,12 +9,19 @@ const opened = [];
 const data = {};
 let installed;
 let windowless = false;
+let fileAddress = (file) => `moz-extension://readela/${file}`;
+const scripts = new Map();
 globalThis.browser = {
   runtime: {
     id: "readela@test",
     onMessage: { addListener: (listener) => listeners.push(listener) },
     onInstalled: { addListener: (listener) => (installed = listener) },
-    getURL: (path) => `extension://readela/${path}`,
+    getURL: (path) => new URL(path, "moz-extension://readela/").href,
+    // Firefox names the files of a content script by their whole address.
+    getManifest: () => ({
+      optional_host_permissions: ["https://gemini.google.com/*"],
+      content_scripts: [{ js: [fileAddress("content.js")], css: [fileAddress("content.css")], run_at: "document_idle" }],
+    }),
   },
   storage: {
     local: {
@@ -24,6 +31,17 @@ globalThis.browser = {
       async set(values) {
         Object.assign(data, structuredClone(values));
       },
+    },
+  },
+  scripting: {
+    getRegisteredContentScripts: async ({ ids }) => ids.filter((id) => scripts.has(id)).map((id) => scripts.get(id)),
+    async registerContentScripts([script]) {
+      if (scripts.has(script.id)) throw new Error("duplicate script id");
+      scripts.set(script.id, script);
+    },
+    async updateContentScripts([script]) {
+      if (!scripts.has(script.id)) throw new Error("no such script");
+      scripts.set(script.id, script);
     },
   },
   tabs: {
@@ -55,9 +73,23 @@ test("the page for a new reader opens once, at install, and never after an updat
   for (const reason of ["update", "browser_update", "chrome_update", "shared_module_update"]) await installed({ reason });
   assert.deepEqual(opened, []);
   await installed({ reason: "install" });
-  assert.deepEqual(opened, ["extension://readela/welcome/welcome.html"]);
+  assert.deepEqual(opened, ["moz-extension://readela/welcome/welcome.html"]);
   // A browser with no window to open it in is not an error.
   windowless = true;
   await installed({ reason: "install" });
   assert.equal(opened.length, 1);
+});
+
+test("the content script for the sites a reader allows is registered at an installation and after every update, once, by paths", async () => {
+  const wanted = { id: "optional-sites", matches: ["https://gemini.google.com/*"], js: ["content.js"], css: ["content.css"], runAt: "document_idle" };
+  for (const address of [(file) => `moz-extension://readela/${file}`, (file) => file]) {
+    fileAddress = address;
+    scripts.clear(); // the browser forgets it with an update
+    await installed({ reason: "update" });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual([...scripts.values()], [wanted]);
+    await installed({ reason: "chrome_update" });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.deepEqual([...scripts.values()], [wanted]);
+  }
 });
