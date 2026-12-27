@@ -7,14 +7,15 @@
 // content script are exercised. Every other request the page makes is
 // refused and recorded.
 //
-//   node test/e2e/run.mjs [--browser chrome|firefox] [--part a,b] [--jobs n] [--live] [--headed]
+//   node test/e2e/run.mjs [--browser chrome|firefox|edge] [--part a,b] [--jobs n] [--live] [--headed]
 //
 // The checks are divided into parts (see PARTS). Each part runs in a process
 // and a browser of its own, several at the same time, and starts from a fresh
 // profile, so no part depends on another. --part runs only the parts named;
 // --jobs sets how many run at once (default 4, or the number of processors
 // when that is lower). A browser named with --browser has to be there: when it
-// is not, the run fails instead of passing with nothing checked.
+// is not, the run fails instead of passing with nothing checked. Microsoft
+// Edge takes the Chrome package as it is, so it is run only when it is named.
 //
 // --live additionally opens the real start pages of the supported sites, signed
 // out, without sending anything. It reports what it observed; it is a smoke
@@ -69,6 +70,8 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const selected = option("--browser") ? [option("--browser")] : ["chrome", "firefox"];
+// The package a browser is given: Edge has none of its own.
+const packageOf = (name) => (name === "edge" ? "chrome" : name);
 
 // The parts, the longest first so that none is left to run alone at the end:
 // the fixtures each has to have opened, and whether it stores bookmarks.
@@ -76,7 +79,7 @@ const PARTS = {
   bookmark: { opens: [], bookmarks: true },
   "long-search": { opens: [CHATGPT_LONG_URL], bookmarks: true },
   "long-reopened": { opens: [CHATGPT_LONG_URL], bookmarks: true },
-  idle: { opens: [], bookmarks: false, browsers: ["chrome"] },
+  idle: { opens: [], bookmarks: false, browsers: ["chrome", "edge"] },
   claude: { opens: [LONG_FIXTURE_URL], bookmarks: true },
   reading: { opens: [], bookmarks: false },
   components: { opens: [], bookmarks: true },
@@ -109,6 +112,17 @@ function chromeExecutable() {
   return candidates.find((candidate) => candidate && existsSync(candidate));
 }
 
+function edgeExecutable() {
+  const candidates = [
+    process.env.READELA_EDGE,
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/usr/bin/microsoft-edge",
+  ];
+  return candidates.find((candidate) => candidate && existsSync(candidate));
+}
+
 async function firefoxExecutable() {
   if (process.env.READELA_FIREFOX) return process.env.READELA_FIREFOX;
   const cacheDir = path.join(root, ".cache", "browsers");
@@ -123,14 +137,14 @@ const CHROME_ARGS = ["--window-size=1280,1000", ...(headless ? ["--screen-info={
 // Firefox has no runtime colour-scheme emulation through this protocol; the
 // scheme is fixed for a launch by preference (0 dark, 1 light).
 async function start(name, firefoxScheme = "light", userDataDir = undefined, before = async (_browser) => {}) {
-  const extensionPath = path.join(root, "dist", name);
+  const extensionPath = path.join(root, "dist", packageOf(name));
   if (!existsSync(path.join(extensionPath, "manifest.json"))) {
-    throw new Error(`dist/${name} is missing; run "npm run build" first`);
+    throw new Error(`dist/${packageOf(name)} is missing; run "npm run build" first`);
   }
 
-  if (name === "chrome") {
-    const executablePath = chromeExecutable();
-    if (!executablePath) return { unavailable: "no Chrome or Chromium executable found (set READELA_CHROME)" };
+  if (name !== "firefox") {
+    const executablePath = name === "edge" ? edgeExecutable() : chromeExecutable();
+    if (!executablePath) return { unavailable: name === "edge" ? "no Microsoft Edge executable found (set READELA_EDGE)" : "no Chrome or Chromium executable found (set READELA_CHROME)" };
     const browser = await puppeteer.launch({ browser: "chrome", executablePath, headless, pipe: true, enableExtensions: true, userDataDir, args: CHROME_ARGS });
     await before(browser);
     const id = await browser.installExtension(extensionPath);
@@ -238,7 +252,7 @@ const front = (target) => target.bringToFront().catch(() => {});
 // extension page: it shows how this browser's engine renders and operates the
 // popup, not that the installed popup was operated.
 async function openStandInPopup(browser, name) {
-  const directory = path.join(root, "dist", name);
+  const directory = path.join(root, "dist", packageOf(name));
   const standIn =
     `globalThis.browser = (() => { const data = { "readela.preferences": ${JSON.stringify(DEFAULT_PREFERENCES)} }; return { ` +
     "runtime: { id: 'stand-in', getManifest: () => ({ version: '0.0.0' }) }, " +
@@ -2342,7 +2356,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.deepEqual((await askTabs(tabs, "clear")).sort(), ["none", "none"]);
       assert.equal((await storedMarks()).items.length, 0);
     }
-    if (name === "chrome") {
+    if (name !== "firefox") {
       // The browser lets the background component go when it is idle. One
       // that is stopped keeps nothing, and the next change starts it again.
       const client = await popup.createCDPSession();
@@ -2365,7 +2379,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // tab. A key the browser manages cannot be pressed through the automation
     // protocol, so the command is delivered where the browser delivers it.
     const give = async (tab, command = "bookmark") => {
-      if (name === "chrome") {
+      if (name !== "firefox") {
         // The browser lets an idle service worker go; it starts it again for
         // the command. Here it is started the way a page of the extension can.
         await popup.evaluate(async () => (await navigator.serviceWorker.ready).active.postMessage("wake"));
@@ -2417,7 +2431,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.deepEqual(held.map(([command, keys]) => `${command}:${keys}`).sort(), ["bookmark-remove:", "bookmark-return:", "bookmark:"]);
     assert.deepEqual(declared.permissions, ["storage"]);
     // A service worker in Chrome; in Firefox a script that is not kept running.
-    if (name === "chrome") assert.deepEqual(declared.background, { service_worker: "background.js" });
+    if (name !== "firefox") assert.deepEqual(declared.background, { service_worker: "background.js" });
     else {
       assert.deepEqual(declared.background.scripts.map((script) => script.split("/").pop()), ["background.js"]);
       assert.equal(declared.background.service_worker ?? null, null);
@@ -2491,7 +2505,8 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.deepEqual(await shortcutLine(), NO_KEYS);
     }
     {
-      const settings = name === "chrome" ? "chrome://extensions/shortcuts" : "about:addons";
+      // Edge answers Chrome's address with its own.
+      const settings = { chrome: "chrome://extensions/shortcuts", edge: "edge://extensions/shortcuts", firefox: "about:addons" }[name];
       await front(popup);
       await press(popup, "#shortcut-set");
       // The browser's own page, in a tab of its own.
@@ -4510,7 +4525,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   // The popup as the browser itself opens it from the toolbar. Chrome lets
   // the extension ask for that; Firefox opens it for the reader's own click
   // only, so there the popup's files are judged as a page, above.
-  if (name === "chrome") {
+  if (name !== "firefox") {
     await step("the popup the browser opens from the toolbar is as wide as its content and shows it whole, with nothing to scroll, whatever is open in it", async () => {
       await front(page);
       const worker = await (await browser.waitForTarget((target) => target.type() === "service_worker", { timeout: 10000 })).worker();
@@ -4550,7 +4565,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   }
 
   await begin("idle");
-  if (name === "chrome") {
+  if (name !== "firefox") {
     // What the content script runs is read from a trace of the page's own
     // process: every call into a file of the extension's is recorded there.
     await step("a settled page runs no code of the extension's at all, in view or out of it, on or off; a change of address is heard from the browser", async () => {

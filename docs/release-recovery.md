@@ -17,8 +17,8 @@ review or a report.
 
 ## 2. Roll back
 
-Both stores publish the version **before** the current one again, under a new,
-higher version number. If 0.5.1 is bad, the rollback carries the files of
+The Chrome Web Store and Firefox Add-ons publish the version **before** the
+current one again, under a new, higher version number. If 0.5.1 is bad, the rollback carries the files of
 0.5.0 and the number 0.5.2. No older version can be chosen.
 
 - **Chrome Web Store:** Developer Dashboard, the item, Build, Package, "Roll
@@ -30,7 +30,15 @@ higher version number. If 0.5.1 is bad, the rollback carries the files of
   email says when it is done. Versions that wait for approval are cancelled.
   ([Mozilla's page](https://extensionworkshop.com/documentation/publish/version-rollback/))
 
-Use the same new number in both stores. Browsers look for updates by
+- **Microsoft Edge Add-ons:** its documentation (read on 2026-12-27) names no
+  rollback. Build the older version from its tag with the new number in
+  `package.json` and submit it as an update: Partner Center, the extension,
+  Packages. It goes through certification, up to seven business days.
+  "Unpublish" on the overview stops new installs; readers who have Readela keep
+  it.
+  ([Microsoft's page](https://learn.microsoft.com/en-us/microsoft-edge/extensions/update/update-extension))
+
+Use the same new number in every store. Browsers look for updates by
 themselves, in Firefox within a day by default.
 
 A second rollback in Chrome returns to the bad version. Do not press it twice.

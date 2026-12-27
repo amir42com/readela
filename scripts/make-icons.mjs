@@ -1,5 +1,5 @@
 // Draws the Readela icon at every manifest size and writes PNG files to
-// src/icons/. The icon is original geometry (three text lines aligned to the
+// src/icons/, and the logo of a store page to docs/store-images/. The icon is original geometry (three text lines aligned to the
 // right on a rounded square); no third-party artwork or font is involved.
 // Run with `npm run icons`; the generated files are committed.
 
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 
 const SIZES = [16, 32, 48, 64, 96, 128];
+const LOGO = 300; // the logo Microsoft Edge Add-ons asks for, not packaged
 const SAMPLES = 4; // supersampling per axis, for smooth edges
 const BACKGROUND = [11, 92, 173];
 const FOREGROUND = [255, 255, 255];
@@ -96,9 +97,11 @@ function encodePng(size, pixels) {
   ]);
 }
 
-const outputDirectory = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src", "icons");
+const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const outputDirectory = path.join(root, "src", "icons");
 mkdirSync(outputDirectory, { recursive: true });
 for (const size of SIZES) {
   writeFileSync(path.join(outputDirectory, `icon-${size}.png`), encodePng(size, render(size)));
 }
-console.log(`wrote ${SIZES.length} icons to src/icons/`);
+writeFileSync(path.join(root, "docs", "store-images", `logo-${LOGO}.png`), encodePng(LOGO, render(LOGO)));
+console.log(`wrote ${SIZES.length} icons to src/icons/ and the logo to docs/store-images/`);
