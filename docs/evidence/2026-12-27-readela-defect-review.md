@@ -32,7 +32,8 @@ and the extension sends nothing, as before.
 
 ## What was checked
 
-- Unit tests: 109 passed. Type check: no message.
+- Unit tests: 109 passed, 113 with what `main` gained meanwhile. Type check: no
+  message.
 - End-to-end suite, on Linux, headless, with fresh temporary profiles: Chrome
   159.0.8154.112, 85 passed, 0 failed; Firefox 162.0, 80 passed, 0 failed. In
   the first Firefox run one check of the new step failed because it asked for
