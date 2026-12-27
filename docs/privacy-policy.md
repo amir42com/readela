@@ -5,8 +5,9 @@ Firefox for Android. Readers in Microsoft Edge have
 [a page of their own](privacy-policy-edge.md) that says the same. This policy applies from version 0.2.0. It was changed on
 2026-10-13 to describe version 0.3.0, and on 2026-10-31 to add Firefox for
 Android, which Readela supports from version 0.4.0, and on 2026-12-23 to
-describe version 0.5.0. Where a statement applies only from a later version, it
-says so. From version 0.5.0 the popup calls a bookmark "my place"; it is the
+describe version 0.5.0, and on 2026-12-27 to describe version 0.6.0, which adds
+Gemini as a site you can switch on and a switch for each site. Where a statement
+applies only from a later version, it says so. From version 0.5.0 the popup calls a bookmark "my place"; it is the
 same thing, and this policy keeps the word bookmark. Its history is visible in
 the public repository, and the technical controls behind it are in
 [privacy-and-permissions.md](privacy-and-permissions.md).
@@ -22,7 +23,12 @@ tracking, and keeps none of the text. It stores only your own settings and,
 from version 0.3.0, your bookmarks, locally on your own device; a bookmark is
 fingerprints and position numbers, not text.
 
-This policy is about what Readela does. ChatGPT and Claude are services of
+From version 0.6.0 Readela can also work on `gemini.google.com`. It does so only
+after you switch Gemini on and your browser has asked you whether to allow it.
+Until then Readela has no access to that site. What this policy says of the
+supported sites applies to Gemini from that moment.
+
+This policy is about what Readela does. ChatGPT, Claude and Gemini are services of
 their own: what you write and read there is sent to and handled by those
 services, under their own terms and privacy policies, whether Readela is
 installed or not. Readela takes no part in that exchange and does not change
@@ -30,7 +36,8 @@ it.
 
 ## What Readela reads, and what happens to it
 
-- **Website content.** On `chatgpt.com` and `claude.ai`, Readela reads the
+- **Website content.** On `chatgpt.com` and `claude.ai`, and on
+  `gemini.google.com` if you switched Gemini on, Readela reads the
   text of the conversation on the page (messages, headings, lists, quotations,
   tables) so it can count the words in each writing script, choose a reading
   direction and, from version 0.3.0, recognise a bookmarked paragraph. For that it
@@ -62,7 +69,8 @@ the extension.
 - **Your settings:** whether Readela is on, the direction mode, and your font,
   text size and line spacing choices; from version 0.3.0 also the reading
   appearance, and from version 0.5.0 also the text width. The same settings
-  apply on both supported sites.
+  apply on every supported site. From version 0.6.0 also which of the supported
+  sites you switched Readela off for.
 - **Your bookmarks (from version 0.3.0):** only when you choose Save place or
   Update, from version 0.5.0 Save my place or Move here (in the popup, or with
   the shortcut you gave the command), Readela saves where you stopped in that
@@ -105,11 +113,20 @@ No message content, site name, address or history is stored in readable form.
 
 | Permission | Why Readela needs it |
 | --- | --- |
-| Access to `chatgpt.com` and `claude.ai` | To read the conversation text on those two sites and present it with the right direction, colours and typography. No other site is accessed. |
+| Access to `chatgpt.com` and `claude.ai` | To read the conversation text on those two sites and present it with the right direction, colours and typography. |
+| Access to `gemini.google.com` (from version 0.6.0, optional) | The same, on Gemini. It is not given when you install or update Readela. Your browser asks you when you switch Gemini on. |
+| `scripting` (from version 0.6.0) | To start Readela on Gemini after you allowed it. It gives Readela access to no site by itself. |
 | `storage` | To remember your settings and bookmarks on this device. |
 
-Nothing else is requested. From version 0.3.0 the packaged font files are made
-available to those two sites so their pages can display them; this is not a
+Nothing else is requested, and no other site is accessed.
+
+You can take the access to Gemini back at any time: switch Gemini off in the
+popup, or withdraw it in your browser's settings for extensions. Readela then no
+longer runs there. For ChatGPT and Claude, the switch in the popup makes Readela
+do nothing on that site; your browser's settings can withdraw the access as well.
+
+From version 0.3.0 the packaged font files are made
+available to the supported sites so their pages can display them; this is not a
 permission and gives the sites no information about you. Also from version
 0.3.0 Readela declares three commands (save the bookmark, return to it,
 remove it), none of which has a keyboard shortcut unless you give it one in
@@ -118,12 +135,14 @@ popup. A small background part of the extension passes such a command
 to the page, and it is the one place that writes your bookmarks to the
 browser's storage on your device, one change at a time, so that two tabs
 cannot overwrite one another. From version 0.5.0 it also opens one page of the
-extension's own, once, after you install it, where you can pick a look. It does
-nothing else: it makes no network request, runs only when a command or a change
-arrives or when Readela is installed, and keeps nothing of its own.
+extension's own, once, after you install it, where you can pick a look. From
+version 0.6.0 it also tells the browser which files to run on Gemini once you have
+allowed that. It does nothing else: it makes no network request, runs only when a
+command or a change arrives or when Readela or the browser is installed or updated,
+and keeps nothing of its own.
 
-From version 0.5.0 the popup and that page have links to ChatGPT, Claude, our
-website and the public page for reporting a problem. They are ordinary links:
+From version 0.5.0 the popup and that page have links to ChatGPT, Claude (from version
+0.6.0 also Gemini), our website and the public page for reporting a problem. They are ordinary links:
 nothing is requested until you follow one, and Readela adds nothing about you
 to it. The popup also has a button that reloads the tab you are on; it does so
 only when you press it. The current manifest and source code are public, so these statements

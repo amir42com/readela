@@ -36,8 +36,10 @@ direction is one of its core capabilities, not the whole product.
 ## Users and first use case
 
 A reader of long answers from AI assistants in a desktop browser, in
-particular a reader of languages written right-to-left. Two sites are
-supported: **ChatGPT** (`chatgpt.com`) and **Claude** (`claude.ai`). Chrome and
+particular a reader of languages written right-to-left. Three sites are
+supported: **ChatGPT** (`chatgpt.com`), **Claude** (`claude.ai`) and, from version
+0.6.0 and only where the reader switches it on, **Gemini** (`gemini.google.com`).
+Chrome and
 Firefox builds come from one shared codebase; Microsoft Edge takes the Chrome
 build.
 
@@ -45,7 +47,9 @@ build.
 
 1. **On/off.** One clear switch. Off returns the page exactly to the
    presentation the site gives it, and keeps the reader's settings and saved
-   places. **Looks:** Original, Comfort, Paper or Night in one tap.
+   places. From version 0.6.0 each site has a switch of its own beside it; Gemini
+   starts off, and the browser asks before Readela may work there.
+   **Looks:** Original, Comfort, Paper or Night in one tap.
 2. **Independent reading aspects.** While Readela is on, each aspect below is
    set on its own. Every aspect has an unchanged state, shown as **Original**,
    in which Readela leaves that part of the page as the site presents it; there
@@ -166,14 +170,14 @@ direction and alignment of blocks whose text calls for it.
     Readela ships no default key and listens for none in the page: a key it
     chose could already be the reader's, a site's or an assistive tool's.
   - *The total.* Help shows the number of conversations that have a place, on
-    both sites together, for example "7 conversations". It follows what the
+    all sites together, for example "7 conversations". It follows what the
     browser has stored. The keys the browser holds for the commands are listed
     beside it, under the name Shortcuts. The popup shows one button, Save my
     place, where this conversation has no place, and Return to my place, Move
     here and Remove where it has one.
   - *In the site's list.* A conversation that has a bookmark gets a small
     filled bookmark, about 8 by 14 pixels, at the start of its row in the
-    site's own list of conversations, the same on both sites. It is drawn
+    site's own list of conversations, the same on every site. It is drawn
     beside the row and changes nothing in it.
   - *Capacity.* A thousand conversations can have a bookmark. At that number
     a further conversation is refused and the popup says so; a conversation
@@ -233,8 +237,8 @@ direction and alignment of blocks whose text calls for it.
   text; the keyboard focus is a separate ring. Help names the publisher with a
   link to amir42.com that opens in a new tab, the version, and a link to report
   a problem.
-- **One preference set.** The same choices apply on both sites; there are no
-  per-site preferences.
+- **One preference set.** The same choices apply on every site. Only on or off is
+  set for each site.
 
 ### Preserved
 
@@ -252,7 +256,7 @@ place is saved, the page is not read at all.
 ## Languages, sites and browsers
 
 Persian, Arabic, Hebrew, English and mixed-script text are in scope, on
-ChatGPT and Claude, in Chrome, Firefox and Microsoft Edge. Support is claimed only for what
+ChatGPT, Claude and Gemini, in Chrome, Firefox and Microsoft Edge. Support is claimed only for what
 was checked; the dated evidence under `docs/evidence/` states exactly which
 browser versions, sites and cases were exercised and how.
 
@@ -263,9 +267,11 @@ conversation content and no network request. It stores the preferences and the
 bookmarks, and a bookmark holds one-way fingerprints and a few small
 numbers, never readable text, a title or an address. These are matching
 information kept on the device, not anonymisation or encryption. It requests
-access to `chatgpt.com` and `claude.ai` and to extension storage, and
-nothing else. Three font files are packaged with the extension and made
-available to those two sites. Three commands are declared to the browser, with
+access to `chatgpt.com` and `claude.ai` and to extension storage. Access to
+`gemini.google.com` is optional and asked for only when the reader switches Gemini
+on; `scripting` serves to run Readela there and gives access to nothing by itself.
+Nothing else is requested. Three font files are packaged with the extension and made
+available to those sites. Three commands are declared to the browser, with
 no key, and a background component that passes them to the page and is the one writer of the stored bookmarks (DEC-144). Details and the reason for each entry are
 in [privacy-and-permissions.md](privacy-and-permissions.md).
 
@@ -284,7 +290,7 @@ submitted and what each store reported.
 - A list, a manager, a search, names or per-site counts of bookmarks; a
   removal of all at once; a floating or movable control on the page; an
   entry in the browser's context menu; a key recorder of Readela's own.
-- Per-site preferences, other websites.
+- Preferences of their own for each site, beyond on or off; other websites.
 - Safari. It is an accepted planned public platform (DEC-104); nothing here
   implements it. Microsoft Edge for Android.
 - A general dark mode or recolouring of whole sites.
@@ -294,7 +300,7 @@ submitted and what each store reported.
 ## Acceptance criteria
 
 A version is acceptable for owner evaluation when, in real Chrome and Firefox
-builds, on both supported sites:
+builds, on every supported site:
 
 1. Right-to-left paragraphs that begin with a left-to-right word, and
    paragraphs with mixed punctuation and numbers, read right-to-left with
@@ -344,6 +350,10 @@ builds, on both supported sites:
     sidebar; Original leaves no trace of either.
 15. The popup says that Readela is working on a page only when the page has
     answered so, and says what helps when it is not.
+16. Readela does nothing on Gemini, and an update asks the reader for nothing,
+    until the reader switches Gemini on and the browser has their yes. A site
+    that is switched off is left exactly as the site made it, the others go on,
+    and switching Gemini off gives the access back.
 
 ## Accepted owner decisions reflected here
 
@@ -385,6 +395,8 @@ builds, on both supported sites:
   that needs no new permission ships together and anything that needs one is a
   separate later version; and the design with four looks, a bilingual sample,
   the settings under Adjust and the new text width.
+- The owner's instructions of 2026-12-27: Gemini as a supported site, and one
+  switch each for ChatGPT, Claude and Gemini, both in the version after 0.5.1.
 
 Open after the fourth correction, for the owner: a control for the bookmark
 inside the page. DEC-143 asked for one small control in the site's own

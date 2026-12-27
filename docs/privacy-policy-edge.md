@@ -2,7 +2,8 @@
 
 **Readela by Amir42**: browser extension. This policy is for readers who
 install Readela in Microsoft Edge. It applies from version 0.5.1 and was first
-published on 27 December 2026. The extension is the same in every browser it
+published on 27 December 2026. What it says of Gemini and of a switch for each
+site applies from version 0.6.0. The extension is the same in every browser it
 supports; the technical controls behind this policy are in
 [privacy-and-permissions.md](privacy-and-permissions.md).
 
@@ -11,11 +12,13 @@ supports; the technical controls behind this policy are in
 - Everything Readela does happens inside Microsoft Edge, on your device.
 - It reads the conversation shown on `chatgpt.com` and `claude.ai` to present
   it better. It never sends, copies or keeps the text.
+- It can do the same on `gemini.google.com`, but only after you switch Gemini on
+  and Microsoft Edge has asked you whether to allow it.
 - It stores only your settings and your saved places, on your device.
 - It makes no network request. There is no account, advertising, analytics or
   tracking.
 
-ChatGPT and Claude are services of their own. What you write and read there is
+ChatGPT, Claude and Gemini are services of their own. What you write and read there is
 handled by them under their own privacy policies, whether Readela is installed
 or not.
 
@@ -38,7 +41,7 @@ the text, what you select and what you copy stay the same.
 Both are kept in the extension's local storage in Microsoft Edge. They are not
 synchronised to your Microsoft account or to any other account.
 
-- **Your settings:** on or off, appearance, text direction, font, text size,
+- **Your settings:** on or off, the sites you switched Readela off for, appearance, text direction, font, text size,
   line spacing and text width.
 - **Your saved places:** at most 1000, one for each conversation, and only when
   you choose to save one. A saved place holds one-way fingerprints of the
@@ -55,9 +58,11 @@ against it.
 
 - **Turn Readela off** in its window: it stops reading the page and the page
   returns to normal. Your settings and saved places are kept.
+- **Turn it off for one site** in the same window: ChatGPT, Claude and Gemini each
+  have a switch. Turning Gemini off also gives back the access to it.
 - **Change any setting**, or set it to Original, at any time.
 - **Remove a saved place** in the conversation it belongs to.
-- **Limit or withdraw access** to either site on the extensions page of
+- **Limit or withdraw access** to any of the sites on the extensions page of
   Microsoft Edge (`edge://extensions`).
 - **Remove Readela** from Microsoft Edge: everything it stored is deleted.
 
@@ -75,10 +80,12 @@ service. Its code and its fonts are inside the extension; nothing is downloaded.
 
 | Permission | Why Readela needs it |
 | --- | --- |
-| Access to `chatgpt.com` and `claude.ai` | To read the conversation on those two sites and present it with the direction, colours and typography you chose. No other site is accessed. |
+| Access to `chatgpt.com` and `claude.ai` | To read the conversation on those two sites and present it with the direction, colours and typography you chose. |
+| Access to `gemini.google.com`, optional | The same, on Gemini. It is not given when you install or update Readela: Microsoft Edge asks you when you switch Gemini on. |
+| `scripting` | To start Readela on Gemini after you allowed it. It gives access to no site by itself. |
 | `storage` | To remember your settings and saved places on this device. |
 
-Readela's window has ordinary links to the supported sites, our website and the
+No other site is accessed. Readela's window has ordinary links to the supported sites, our website and the
 page for reporting a problem. Nothing is requested until you follow one.
 
 ## Children

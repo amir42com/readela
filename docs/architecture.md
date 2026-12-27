@@ -6,8 +6,9 @@ Microsoft Edge takes the Chrome package unchanged.
 The feature the reader knows as **my place** (a bookmark, up to version 0.4.0)
 is called the saved place in the code and in this document: one place per
 conversation.
-Supporting another site means adding one adapter and its host to the manifest;
-the core, the popup and the preference model do not change.
+Supporting another site means adding one adapter, its host in the manifest as an
+optional one, and its switch in the popup; the core and the preference model do not
+change.
 
 ```
 src/core/      portable rules            no DOM, no extension API, no UI
@@ -42,7 +43,9 @@ src/_locales/  the manifest name and description in the languages of the store p
   it are read as Original. `LOOKS` names the four looks, each a value for
   every aspect except direction, and `lookOf` says which look the preferences
   amount to, or none. No look is stored; what is stored is always the single
-  choices.
+  choices. `off`, also added within version 2, lists the sites Readela is
+  switched off for; `isOnFor(preferences, siteId)` is the one question the
+  reader asks: is it on at all, and for this site.
 - `theme.js` — the Paper and Night palettes, the colours of the saved place,
   the WCAG contrast calculation the palettes are held to by the tests, and
   `colourAlpha`, which reads how opaque a colour is from the text a browser
@@ -71,11 +74,13 @@ is tested with Node's built-in test runner and nothing else.
   | The text of a response | `prose` | Readela, under Paper and Night; the only place a saved place can be |
   | A code block or other unit inside a response | `capsule` (a `pre` always) | the site, as a whole |
   | Inline code the site renders without a code element | `token` | presented as inline code; not counted as words of the sentence |
-  | A turn's identifier, a row's number | `turn`, `order` | the site; read for the saved place |
+  | A turn's identifier, a row's number | `turn`, `turnElement`, `order` | the site; read for the saved place |
+  | The widest width a site gives each block of a response, where the response itself has none | `blockColumn` | the site; Readela changes it only with Text width or Text size |
 
   Whatever an adapter does not name stays the site's. `siteFor(hostname)`
   selects the adapter by exact host; the manifest match patterns are exactly
-  the adapters' hosts.
+  the adapters' hosts, those of an adapter marked `optional` as optional host
+  permissions.
   - `chatgpt.js` reads direction and typography structurally (paragraph-like
     elements in the conversation region), because that site's styling class
     names change between front-end versions. The site keeps conversations
@@ -88,6 +93,11 @@ is tested with Node's built-in test runner and nothing else.
     viewport are in the document. Most rows of its sidebar carry an address
     that does not name the conversation the page then shows; see "Saved
     conversations in the site's lists".
+  - `gemini.js` reads only inside the site's own elements for a message and for
+    the text of a reply. Its identifiers stand in the address and on each turn,
+    and every row of its sidebar names its conversation, so it needs neither of
+    the special cases above. A response there spans the whole region that
+    scrolls, and each block in it has its own widest width; see "Text width".
   - `common.js` holds what is never touched on any site: editable fields,
     controls, navigation and dialogs.
 - `reader.js` and the parts it puts together: the one object that touches the
@@ -228,6 +238,15 @@ every control stay where the site put them.
   is laid out with it at once and nothing is measured for it again.
 - A root that is not in the conversation's column (text inside a card) is
   noted (`data-readela-column="own"`) and keeps the site's width.
+- **Where the site sets the width on each block** (`blockColumn`, Gemini), a
+  response has no column of its own to widen. The mark is then
+  `data-readela-column="blocks"` and the stylesheet gives the blocks the width
+  the root would have had elsewhere, from the site's own block width
+  (`--readela-column`) and the chosen text size (`--readela-scale`), because
+  the size enlarges a block with its width. The rules are there only while a
+  size or a width is chosen, and with Original for both the blocks are as the
+  site laid them out. A saved place there gets its mark in the margin of the
+  block (`data-readela-gutter`).
 - While Wide or Full is on, one `ResizeObserver` on the column's holder and on
   the nearest ancestor that clips measures again when the space changes (a
   smaller window, a sidebar opened). With Original or Narrow there is none.
@@ -238,7 +257,8 @@ physical indentation has to be mirrored, on a rounded unit that keeps the
 site's presentation under a theme (its corner radii), and on the root element
 (the two measured site colours while a reading theme is on, the measured site
 font while Readela Sans is on, the measured room while the text is set wide or
-full). The attributes are on elements of the
+full, the site's block width and the scale while a size or width is chosen where
+the site sets the width on each block). The attributes are on elements of the
 conversation (one of them, `data-readela-token`, on what a site renders as
 inline code without a `code` element), on the root element, and, as the one
 mark outside the conversation, on the sidebar links of conversations that
@@ -253,7 +273,8 @@ One place per conversation, in the text of a response.
 **Identity of a conversation.** The identifier is taken from the address path
 by the adapter's patterns (`/c/<id>` on ChatGPT, also inside a project or a
 custom assistant; `/chat/<id>` on Claude), so every route to one conversation
-agrees and different conversations stay apart. A page that shows no
+agrees and different conversations stay apart; on Gemini `/app/<id>` and
+`/gem/<name>/<id>`, also below an account's number. A page that shows no
 conversation has no identity and nothing can be saved on it. What is stored is
 a fingerprint of the site and the identifier.
 
@@ -388,7 +409,7 @@ row is not the box it is positioned in is left unmarked. Off removes every
 mark. A row is recognised in one of two ways:
 
 - **By its address.** Where the address path of the link names the
-  conversation (ChatGPT; older conversations on Claude), it gives the
+  conversation (ChatGPT; Gemini; older conversations on Claude), it gives the
   conversation's identifier and from it the same key the place is stored
   under.
 - **By the site's own mark on the row shown.** Claude lists most
@@ -509,6 +530,16 @@ change needs:
   starts a content script only in a page loaded after the install, so a
   conversation that was already open does not run Readela until then.
   `tabs.reload` needs no permission.
+- `access.js` holds everything about the site that is optional. The popup and the
+  first page ask whether access is given, ask the browser for it from the
+  reader's own press (a browser refuses the question otherwise) and give it
+  back. The background component registers the same content script and
+  stylesheet the manifest names, for the optional sites; the registration
+  outlives a restart of the browser, which runs it only while access is given.
+  Chrome drops registrations when an extension is updated, so it is made again
+  at every installation and update. The files are named relative to the
+  extension, which is what both browsers accept: Firefox gives the manifest's
+  own files back as absolute addresses, and refuses those here.
 - `shortcut.js` names the three commands and what each asks of the page,
   reads the keys the browser holds for them (`commands.getAll`) and opens
   the browser's own shortcut settings:
@@ -521,9 +552,11 @@ change needs:
 
 One file, `main.js`, built to `background.js`: a service worker in Chrome, a
 script that is not kept running in Firefox. It does two things for the saved
-place, and one thing once: when Readela is installed, and never after an
-update, it opens the first page (`welcome/welcome.html`, the extension's own)
-in a tab.
+place, and two around an installation: when Readela is installed, and never
+after an update, it opens the first page (`welcome/welcome.html`, the
+extension's own) in a tab; and at an installation, an update of Readela or an
+update of the browser it registers the content script for the optional site
+(`access.js`).
 
 It hears the commands, and passes a command to the tab the browser names (or
 the active tab of the window last in front) as the message the popup's button
@@ -540,8 +573,7 @@ is a request of one of three kinds with a valid key and a valid place, from
 this extension only; anything else is refused.
 
 It keeps nothing between two changes but their order, sets no timer, makes
-no request and uses no permission beyond the storage the extension already
-has. The browser starts it for a command or a request and lets it go; one
+no request and uses no permission beyond `storage` and `scripting`. The browser starts it for a command or a request and lets it go; one
 that is stopped leaves nothing undone, and the next starts from what is
 stored. A change that could not be stored is answered as a failure, and the
 page says so. What it does not give: a change that the browser itself loses
@@ -574,6 +606,12 @@ look buttons and the sample. The build puts the packaged fonts and
    under them says what an action did; one that did not do what was asked is
    shown as a warning, with a sign before the words and a colour of its own.
 
+Beside the main switch, which turns Readela off everywhere, stands a row of three
+small switches, one for each site. They store `off`; the one for Gemini shows as
+on only while access is given too. Switched on, it asks the browser from that very
+press; where the answer is no, it goes back and a line says so. Switched off, it
+gives the access back. The row is hidden while Readela is off altogether.
+
 Under the name, one line says what Readela is doing on this page, from what
 the page answered. Where it is doing nothing, a card says why and what helps:
 open a conversation, reload the tab, or, where the replies are not recognised,
@@ -595,7 +633,8 @@ is much enlarged or the room very small, choices go on to a second line whole.
 At the browser's ordinary zoom the popup is shown whole in each of its views.
 
 **The first page** asks for a look, shows the same sample larger, and links to
-the two sites. A choice there is stored like one made in the popup. It says
+ChatGPT and Claude. For Gemini it has a button that asks for access, which becomes
+a link once that is given. A choice there is stored like one made in the popup. It says
 that a conversation already open has to be reloaded once.
 
 The links in both pages are ordinary links; nothing is requested until one is
@@ -612,7 +651,7 @@ Vazirmatn for Arabic script. A script is therefore never shown in the other's
 font, and text in neither falls through to the device's fonts. The browser
 loads a file from the extension itself, and only when such text is shown in
 Readela Sans. For a page to use them, the three files are the manifest's
-web-accessible resources, limited to the two supported hosts.
+web-accessible resources, limited to the supported hosts.
 
 The space and the marks of a sentence belong to both scripts. Given to Inter
 alone, they make a Persian sentence change font at every space, and the

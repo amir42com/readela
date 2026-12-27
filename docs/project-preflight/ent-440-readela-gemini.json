@@ -75,6 +75,20 @@
     },
     "integration": { "result": "NOT_YET_EVALUATED", "evaluatedAt": "Before the merge, after the independent review. Recorded in dated evidence." }
   },
+  "amendments": [
+    {
+      "date": "2026-12-27",
+      "reason": "The invalidator 'Something new would have to be stored' fired: the owner asked on 2026-12-27, after the implementation Gate, for one on/off switch each for ChatGPT, Claude and Gemini in the same version.",
+      "ownerAuthorization": "The owner's own message of 2026-12-27, which also covers the matching change of the privacy documents.",
+      "addedScope": [
+        "One more field, off, in readela.preferences: the short names of the supported sites the reader switched Readela off for. No other change of what is stored; no change of readela.marks.",
+        "Three switches in the popup, and the reader doing nothing on a site that is off.",
+        "docs/privacy-policy-edge.md, which exists since ENT-441."
+      ],
+      "unchanged": "Triggers, tier, Declared Capabilities, baseline identity, exceptions and the rest of the scope.",
+      "implementationGate": "PASS, evaluated again on 2026-12-27 for the added scope. It was recorded after the first commit of the switch and before the pull request."
+    }
+  ],
   "invalidators": [
     "Access broader than https://gemini.google.com/* or a permission other than scripting would be needed.",
     "Something new would have to be stored.",
