@@ -69,6 +69,25 @@ test("web and e-mail addresses are not counted as left-to-right words", () => {
   assert.equal(directionOfText(text), "rtl");
 });
 
+test("text without a space is measured in one pass, however long it is", () => {
+  const began = performance.now();
+  // Data pasted into a message, Chinese text, a long number, a table of numbers.
+  assert.deepEqual(words("aB3/".repeat(25000)), { rtl: 0, ltr: 25000 });
+  assert.deepEqual(words("汉".repeat(100000)), { rtl: 0, ltr: 1 });
+  assert.deepEqual(words("7".repeat(100000)), { rtl: 0, ltr: 0 });
+  assert.deepEqual(words("1,".repeat(50000)), { rtl: 0, ltr: 0 });
+  assert.deepEqual(words("@".repeat(100000)), { rtl: 0, ltr: 0 });
+  // Trying again from every character takes several seconds for each of these.
+  assert.ok(performance.now() - began < 1000, `took ${Math.round(performance.now() - began)} ms`);
+});
+
+test("an address inside a run of text is left out, and what stands before a web address is counted", () => {
+  assert.deepEqual(words("مستندات:https://example.org/a"), { rtl: 1, ltr: 0 });
+  assert.deepEqual(words("(name@example.org)"), { rtl: 0, ltr: 0 });
+  assert.deepEqual(words("@name a@b"), { rtl: 0, ltr: 3 });
+  assert.deepEqual(words("https://example.org/@name.x"), { rtl: 0, ltr: 0 });
+});
+
 test("a word joined by a zero-width non-joiner is one word", () => {
   assert.deepEqual(words("می‌خواهم کتاب‌ها را بخوانم"), { rtl: 4, ltr: 0 });
 });
