@@ -21,6 +21,7 @@ export const MARK = Object.freeze({
   top: "data-readela-top",
   ltr: "data-readela-ltr",
   align: "data-readela-align",
+  plain: "data-readela-plain",
   mirror: "data-readela-mirror",
   column: "data-readela-column",
   sheet: "data-readela-sheet",
@@ -43,6 +44,7 @@ export const ELEMENT_MARKS = Object.freeze([
   MARK.top,
   MARK.ltr,
   MARK.align,
+  MARK.plain,
   MARK.mirror,
   MARK.column,
   MARK.sheet,
@@ -377,6 +379,12 @@ export function buildCss({ fontUrl = (file) => file } = {}) {
 
     // Only set where the page pinned the text to a physical side.
     `[${MARK.align}] { text-align: start !important; }`,
+
+    // An item or a cell with left-to-right text only, in a list or a table
+    // that reads right-to-left: its own signs stay on their sides ("C++"), and
+    // it stays where the list or the table puts it.
+    `[${MARK.plain}] { unicode-bidi: plaintext !important; }`,
+    `[${MARK.plain}="right"] { text-align: right !important; }`,
 
     // Protected regions and web addresses stay left-to-right as one unit.
     `[${MARK.dir}] :is(${PROTECTED}), [${MARK.ltr}] { direction: ltr !important; unicode-bidi: isolate !important; }`,

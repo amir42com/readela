@@ -59,7 +59,10 @@ extension in Persian and Arabic, for the store pages in those languages.
   first word is. A sentence with fewer still reads right-to-left when it is
   a right-to-left sentence full of terms in Latin letters: when its own words
   stand first, or last and in between. Lists and tables are decided as a
-  unit, so markers, indentation and column order agree with the text.
+  unit, so markers, indentation and column order agree with the text. In a
+  right-to-left answer a list of names in Latin letters stays on the right,
+  a table with right-to-left headings reads from the right, and a name such
+  as "C++" keeps its signs in order.
 - **My place** (called a bookmark up to version 0.4.0): one place per
   conversation, kept on this device. **Save my place** takes the first
   paragraph of a response that begins in view, below the site's header, or the
@@ -138,6 +141,8 @@ The minimum browser versions declared in the manifests (Chrome 121, Firefox
 dated evidence, newest first; a later file supersedes an earlier one where
 they differ:
 
+- [docs/evidence/2026-12-27-readela-defect-review.md](docs/evidence/2026-12-27-readela-defect-review.md)
+  (seven defects found in a review of 0.5.1, corrected after it)
 - [docs/evidence/2026-12-27-readela-microsoft-edge.md](docs/evidence/2026-12-27-readela-microsoft-edge.md)
   (Microsoft Edge: the released package in it, and its listing)
 - [docs/evidence/2026-12-26-readela-0.5.1-release.md](docs/evidence/2026-12-26-readela-0.5.1-release.md)
@@ -365,6 +370,10 @@ controls and how they are verified:
 - On ChatGPT, direction and typography are applied to a reader's own message
   when the site renders it as paragraphs or in the layout the adapter knows;
   other layouts are not.
+- A list of short names and a list of short sentences are told apart by the
+  number of words alone (fewer than three to an item is a list of names), so a
+  list of two-word English instructions after a right-to-left sentence is set
+  on the right.
 - A web address that is not a link is not isolated from surrounding
   right-to-left text.
 - Text size scales whole blocks, including code inside them.

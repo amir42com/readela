@@ -98,7 +98,7 @@ export function createPage({ document, site }) {
   // site's, say).
   function clearBlock(element) {
     if (element.hasAttribute(MARK.mirror)) removeProperties(element, MIRROR_PROPERTIES);
-    for (const name of [MARK.dir, MARK.top, MARK.align, MARK.mirror]) setMark(element, name, null);
+    for (const name of [MARK.dir, MARK.top, MARK.align, MARK.plain, MARK.mirror]) setMark(element, name, null);
   }
 
   const conversation = () => conversationId(site.conversation, document.location.pathname);

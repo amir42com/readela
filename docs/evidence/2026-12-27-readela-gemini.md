@@ -81,6 +81,11 @@ Access and reading after a restart of the browser are checked in Firefox. Chrome
 forgets an extension installed by the test protocol when it closes, so that was not
 checked there.
 
+After these corrections and after taking in the defect fixes of the same day (`main` at
+1632ea9): `npm test` 120 passed, 0 failed, `npm run types` no error. The full suite in
+Chrome, Edge and Firefox and the cost limits run on GitHub for the pull request, and it is
+merged only when all of them pass on its last commit.
+
 Firefox gives the manifest's file names back as absolute addresses and refuses those when a
 script is registered. The first run there showed it; `access.js` now names them
 relative to the extension.
@@ -113,6 +118,13 @@ twice, on and off: no call into the extension's code, before and after.
 
 Gemini has no page of its own in the benchmark. The reader follows it with the same
 code as the others.
+
+## Gate before the merge
+
+Evaluated on 2026-12-27 for ENT-440: PASS, on the condition above. The review was made by a
+session that did not write the change; its one blocking finding is corrected. The
+change stays within the scope of the record and its amendment: one optional host,
+`scripting`, one more preference field. No exception, no version, no release.
 
 ## Not exercised
 

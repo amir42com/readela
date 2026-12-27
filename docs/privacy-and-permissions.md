@@ -90,13 +90,13 @@ the popup from the extension's own storage, not from a page.
 - **Key presses:** none are read. The page code listens for no particular
   key, and the popup has no field that takes one. A search for a place stops
   when the reader presses any key, without looking at which.
-- **Stored — preferences:** one object under the key `readela.preferences` —
+- **Stored, preferences:** one object under the key `readela.preferences`:
   on/off, the sites Readela is switched off for (short names such as `claude`),
   direction mode, reading theme, font, size, spacing, text width and a
   format version. A look is stored as the settings it stands for. Unknown
   fields are dropped before saving. The same object serves every
   site.
-- **Stored — saved places:** one object under the key `readela.marks` with a
+- **Stored, saved places:** one object under the key `readela.marks` with a
   format version (2), written when the reader bookmarks, updates or removes,
   and in the one case described below: at most 1000 places, one per
   conversation. At that number a place for a further conversation is refused
@@ -160,9 +160,9 @@ the popup from the extension's own storage, not from a page.
    is set wide or full; on Gemini, while a text size or width is chosen).
 4. Text nodes and page-owned attributes are never written. The site's own
    theme setting and preferences are never changed.
-5. Editable fields — the composer, text areas, inputs and anything
-   `contenteditable` — are never read or marked, on any site, and a response
-   that holds one never becomes a reading surface.
+5. Editable fields (the composer, text areas, inputs and anything
+   `contenteditable`) are never read or marked, on any site, and the part of a
+   response that holds one stays the site's, whole.
 6. The only third-party assets are the packaged fonts, both official and
    unmodified: the Inter variable fonts (upright and italic) and the Vazirmatn
    Non-Latin variable font, each under the SIL Open Font License 1.1, with
@@ -210,9 +210,10 @@ the popup from the extension's own storage, not from a page.
     text, address, behaviour and layout are not changed, and the bookmark
     takes no pointer input. No title or address of a conversation is stored
     for it; turning Readela off removes it.
-13. The browser's command does what the popup's Bookmark button does and
-    nothing else, through the same function in the page. Whether it has a
-    key, and which, is the reader's choice in the browser's own settings.
+13. The browser's three commands (save, return and remove) do what the popup's
+    buttons for the saved place do and nothing else, through the same
+    functions in the page. Whether one has a key, and which, is the reader's
+    choice in the browser's own settings.
 
 ## How these are verified
 

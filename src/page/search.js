@@ -36,7 +36,8 @@ const GAP = 32;
 // browser reports the region's size in whole pixels and its position in parts.
 const EDGE = 2;
 
-// The reader taking over stops a search: these arrive only from real input.
+// The reader taking over stops a search, and from then on nothing is put back
+// into view: these arrive only from real input.
 const TAKEOVER = ["wheel", "touchstart", "pointerdown", "keydown"];
 
 /**
@@ -48,7 +49,15 @@ export function createSearch(page, place) {
   const { isRendered, pause, scopeElement, conversation } = page;
   const { scrollerElement, scrolling, readingArea, responses, beginsIn, locate, flash } = place;
 
-  let search = null; // { stop } while a place is being searched for
+  let search = null; // { stop } while a place is being searched for or brought into view
+
+  // Call `taken` when the reader takes over. Returns what stops listening.
+  function onTakeover(taken) {
+    for (const name of TAKEOVER) view.addEventListener(name, taken, { capture: true, passive: true });
+    return () => {
+      for (const name of TAKEOVER) view.removeEventListener(name, taken, { capture: true });
+    };
+  }
 
   // Wait for the page to settle after the conversation was scrolled.
   async function settle() {
@@ -96,7 +105,7 @@ export function createSearch(page, place) {
       stopped = true;
     };
     const live = () => !stopped && state.preferences !== null && conversation() === route;
-    for (const name of TAKEOVER) view.addEventListener(name, stop, { capture: true, passive: true });
+    const release = onTakeover(stop);
     search = { stop };
 
     const began = Date.now();
@@ -222,7 +231,7 @@ export function createSearch(page, place) {
       }
       return found;
     } finally {
-      for (const name of TAKEOVER) view.removeEventListener(name, stop, { capture: true });
+      release();
       if (search?.stop === stop) search = null;
     }
   }
@@ -230,7 +239,9 @@ export function createSearch(page, place) {
   // Bring a place into view and confirm it is there to be read: its beginning
   // a little below whatever covers the top of the reading area, with some of
   // what precedes it still in view. Returns what was found there, or null: a
-  // place is reported as reached only when it is seen clearly.
+  // place is reported as reached only when it is seen clearly. A reader who
+  // scrolls, clicks or types meanwhile has taken over: the place is still
+  // reported if it is there, but the conversation is not moved again.
   async function arrive(element, immediate) {
     const calm = immediate || view.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
     const motion = scrolling(scrollerElement());
@@ -257,34 +268,51 @@ export function createSearch(page, place) {
       }
     };
 
-    put(element, calm ? "auto" : "smooth");
-    await rest(element);
-    // The page may have rendered the block again on the way, or moved it. And
-    // seen in place once is not there to stay: a site that keeps only a part
-    // of a long conversation in the document goes on laying it out after a
-    // jump, and what was in view a moment ago is then somewhere else, with
-    // another passage in its place. So the place is reported as reached only
-    // when it is found in place a second time, after the page has settled;
-    // one that moved is put back, and one that will not stay is not reported.
-    let seen = false;
-    for (let tries = 0; tries < ARRIVE_TRIES; tries += 1) {
-      if (state.preferences === null) return null;
-      const again = locate();
-      if (!again.element) return null;
-      if (beginsIn(area, again.element.getBoundingClientRect())) {
-        if (seen) {
-          flash(again.element);
-          return again;
+    let taken = false;
+    let stopped = false;
+    const stop = () => {
+      stopped = true;
+    };
+    const release = onTakeover(() => {
+      taken = true;
+    });
+    search = { stop };
+
+    try {
+      put(element, calm ? "auto" : "smooth");
+      await rest(element);
+      // The page may have rendered the block again on the way, or moved it. And
+      // seen in place once is not there to stay: a site that keeps only a part
+      // of a long conversation in the document goes on laying it out after a
+      // jump, and what was in view a moment ago is then somewhere else, with
+      // another passage in its place. So the place is reported as reached only
+      // when it is found in place a second time, after the page has settled;
+      // one that moved is put back, and one that will not stay is not reported.
+      let seen = false;
+      for (let tries = 0; tries < ARRIVE_TRIES; tries += 1) {
+        if (stopped) return { status: "stopped" };
+        if (state.preferences === null) return null;
+        const again = locate();
+        if (!again.element) return null;
+        if (beginsIn(area, again.element.getBoundingClientRect())) {
+          if (seen) {
+            flash(again.element);
+            return again;
+          }
+          seen = true;
+          await settle();
+          continue;
         }
-        seen = true;
-        await settle();
-        continue;
+        if (taken) return { status: "stopped" };
+        seen = false;
+        put(again.element, "auto");
+        await rest(again.element);
       }
-      seen = false;
-      put(again.element, "auto");
-      await rest(again.element);
+      return null;
+    } finally {
+      release();
+      if (search?.stop === stop) search = null;
     }
-    return null;
   }
 
   return { searchFor, arrive, stop: () => search?.stop() };
