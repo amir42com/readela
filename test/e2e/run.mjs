@@ -2474,7 +2474,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
         .map((command) => [command.name, command.shortcut ?? ""]),
     );
     assert.deepEqual(held.map(([command, keys]) => `${command}:${keys}`).sort(), ["bookmark-remove:", "bookmark-return:", "bookmark:"]);
-    assert.deepEqual(declared.permissions, ["storage"]);
+    assert.deepEqual(declared.permissions, ["storage", "scripting"]);
     // A service worker in Chrome; in Firefox a script that is not kept running.
     if (name !== "firefox") assert.deepEqual(declared.background, { service_worker: "background.js" });
     else {
@@ -4853,7 +4853,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       const store = (preferences) =>
         popup.evaluate(async (values) => {
           const extension = globalThis.browser ?? globalThis.chrome;
-          await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", ...values } });
+          await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", off: [], ...values } });
         }, preferences);
       assert.deepEqual((await storedMarks())?.items ?? [], [], "no bookmark is stored");
 
