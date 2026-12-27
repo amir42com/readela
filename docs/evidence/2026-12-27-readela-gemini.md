@@ -47,7 +47,7 @@ profiles, synthetic pages, every other request refused and recorded.
 
 | | Result |
 | --- | --- |
-| `npm test` | 113 passed, 0 failed |
+| `npm test` | 115 passed, 0 failed |
 | `npm run types` | no error |
 | `npm run test:e2e -- --browser chrome`, Chrome 159.0.8154.112 | 93 passed, 0 failed |
 | `npm run test:e2e -- --browser firefox`, Firefox 162.0 | 88 passed, 0 failed |
