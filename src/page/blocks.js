@@ -90,7 +90,7 @@ export function createBlocks(page, surface) {
       // which of them happens to stand first or last.
       counts = { rtl: counts.rtl, ltr: counts.ltr };
       if (auto && element.matches("table") && counts.rtl > 0 && counts.ltr > counts.rtl) {
-        const headings = [...element.querySelectorAll("thead th")];
+        const headings = [...element.querySelectorAll("thead th, thead td")];
         if (headings.length > 0) head = measureScripts(headings.map((cell) => textOf(cell, skip)).join(" "));
       }
     }
