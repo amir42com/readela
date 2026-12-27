@@ -1,13 +1,13 @@
 // Supported sites and site selection.
 //
-// Site contract — each adapter is plain data and says who owns what on the
+// Site contract: each adapter is plain data and says who owns what on the
 // page. Whatever an adapter does not name stays the site's.
 //
 //   id            short stable name, part of a conversation's stored identity
 //   name          display name
 //   hosts         exact host names served; the manifest matches exactly these
 //
-//   Application shell — the site's, never read or changed, with one
+//   Application shell: the site's, never read or changed, with one
 //   exception (rows):
 //   exclude       selector of navigation, headers, the composer and every
 //                 other editable field, controls and dialogs

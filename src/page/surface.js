@@ -14,8 +14,8 @@ import { colourAlpha } from "../core/index.js";
 import { FOUND, TEXT } from "./page.js";
 import { FLOWING, ISLAND_RADIUS, MARK, PROTECTED, SITE_PROPERTIES } from "./style.js";
 
-// Somewhere to type. A response that holds one outside a part that stays the
-// site's is never a reading surface.
+// Somewhere to type. The part of a response that holds one stays the site's,
+// whole.
 const TYPING = 'form, textarea, [contenteditable]:not([contenteditable="false"]), [role="textbox"]';
 
 // A part of a response that holds one of these is an application of its own,
