@@ -366,6 +366,8 @@ function analyse(events, { pid, extensionId, seconds }) {
     extensionCallsPerSecond: round(outer.length / seconds, 2),
     extensionTimerCalls: ourTimers.length,
     extensionLongestMs: round(Math.max(0, ...outer.map((event) => event.dur ?? 0)) / 1000, 2),
+    // The same without the time the machine gave to something else meanwhile.
+    extensionLongestCpuMs: round(Math.max(0, ...outer.map((event) => event.tdur ?? event.dur ?? 0)) / 1000, 2),
     layoutMs: round(sum(named("Layout")), 1),
     layouts: named("Layout").length,
     styleMs: round(sum(named("UpdateLayoutTree")), 1),
@@ -779,7 +781,9 @@ async function idle() {
 // all, and in its longest call. On 2026-12-23 the most measured was less than a
 // quarter of each, so a slower or busier machine passes and a change
 // that makes Readela several times dearer does not. They catch a mistake; the
-// matched runs before and after a change are what compares two builds.
+// matched runs before and after a change are what compares two builds. The
+// longest call is held to its limit by the processor time it took: by the
+// clock, one pause of a shared machine in the middle of a call is enough.
 const LIMITS = {
   "streaming 10s": { total: 400, longest: 25 },
   "after streaming 5s": { total: 5, longest: 5 },
@@ -797,9 +801,9 @@ function checkLimits() {
   for (const [test, limit] of Object.entries(LIMITS)) {
     const measured = rows.filter((row) => row.test === test && row.state !== "baseline");
     if (measured.length === 0) over.push(`${test}: not measured`);
-    for (const { site, state, extensionMs, extensionLongestMs } of measured) {
+    for (const { site, state, extensionMs, extensionLongestCpuMs } of measured) {
       if (!(extensionMs <= limit.total)) over.push(`${site}, ${state}, ${test}: ${extensionMs} ms in all, the limit is ${limit.total}`);
-      if (!(extensionLongestMs <= limit.longest)) over.push(`${site}, ${state}, ${test}: ${extensionLongestMs} ms in one call, the limit is ${limit.longest}`);
+      if (!(extensionLongestCpuMs <= limit.longest)) over.push(`${site}, ${state}, ${test}: ${extensionLongestCpuMs} ms in one call, the limit is ${limit.longest}`);
     }
   }
   console.log(over.length === 0 ? "\nwithin every limit" : `\nover the limits:\n  ${over.join("\n  ")}`);
@@ -855,6 +859,7 @@ async function work() {
           extensionMs: pick("extensionMs"),
           extensionCalls: pick("extensionCalls"),
           extensionLongestMs: Math.max(...windows.map((w) => w.extensionLongestMs)),
+          extensionLongestCpuMs: Math.max(...windows.map((w) => w.extensionLongestCpuMs)),
           layoutMs: pick("layoutMs"),
           styleMs: pick("styleMs"),
           longTasks: Math.max(...windows.map((w) => w.longTasks)),

@@ -71,6 +71,14 @@ and the extension sends nothing, as before.
 - The first form of the correction made a change of conversation 13 to 25%
   dearer in this benchmark. It read the page after writing to it; the reads
   now come first, and the figures above are of the final form.
+- The check of the limits on the hosted runner failed twice for one long call,
+  each time in another kind of work (60.65 ms while streaming, the same figure
+  in two browsers at once; 142 ms in a change of conversation), where no run
+  here took more than 23 ms. It measured by the clock, so a pause of the shared
+  machine counted. The longest call is now held to the same limits by its
+  processor time. With twelve busy processes beside it, a call of 1.04 ms
+  took 4.42 ms by the clock; a build made to waste 150 ms in a call shows 151 ms
+  of processor time and is still caught.
 - At rest for 20 seconds, with the default settings and with Night and Readela
   Sans, on both sites: no call of the extension's code.
 
