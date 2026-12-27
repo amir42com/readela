@@ -885,7 +885,16 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await action(popup);
     await front(page);
   };
-  const choose = (group, value) => setPreference((p) => press(p, `input[name="${group}"][value="${value}"]`));
+  // The popup is a tab here, so what it says about "the page in front" changes
+  // as the tabs do, and a message that comes or goes moves the rows below it.
+  // A press aimed just before lands beside the choice; it is then made again,
+  // as a reader would.
+  const choose = (group, value) =>
+    setPreference(async (p) => {
+      const selector = `input[name="${group}"][value="${value}"]`;
+      await press(p, selector);
+      if (!(await p.$eval(selector, (element) => element.checked))) await press(p, selector);
+    });
   const picked = (target) =>
     target.evaluate(() => {
       const value = (group) => document.querySelector(`input[name="${group}"]:checked`).value;
