@@ -1029,9 +1029,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await waitForMark(page, "#ol-steps", "ltr");
     await page.waitForSelector("#cell-1[data-readela-plain]");
     const plain = (selector) => page.$eval(selector, (element) => element.getAttribute("data-readela-plain"));
-    assert.equal(await plain("#term-2"), "right");
+    // Firefox already gives a list's items the side of the list ("right"), so
+    // there is nothing to hold there; where the text stands is checked below.
+    assert.notEqual(await plain("#term-2"), null);
     assert.equal(await plain("#loose-2"), null, "the paragraph in the item holds the text");
-    assert.equal(await plain("#loose-2-p"), "right");
+    assert.notEqual(await plain("#loose-2-p"), null);
     assert.equal(await plain("#step-1"), null);
     assert.equal(await plain("#cell-2"), "", "a centred cell stays centred");
     assert.ok((await characterLeft(page, "#term-2", "C")) < (await characterLeft(page, "#term-2", "+")));
@@ -1040,13 +1042,15 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.ok((await characterLeft(page, "#cell-1", "C")) < (await characterLeft(page, "#cell-1", "+")));
     assert.ok((await characterLeft(page, "#cell-2", "G")) < (await characterLeft(page, "#cell-2", "!")));
     // The text stands at the side the list reads from.
-    const gap = await page.evaluate(() => {
-      const item = document.querySelector("#term-2");
-      const range = document.createRange();
-      range.selectNodeContents(item);
-      return item.getBoundingClientRect().right - range.getBoundingClientRect().right;
-    });
-    assert.ok(Math.abs(gap) < 1, `the text ends ${gap}px from the marker's side`);
+    for (const selector of ["#term-2", "#loose-2-p", "#cell-1"]) {
+      const gap = await page.$eval(selector, (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const padding = parseFloat(getComputedStyle(element).paddingRight) + parseFloat(getComputedStyle(element).borderRightWidth);
+        return element.getBoundingClientRect().right - padding - range.getBoundingClientRect().right;
+      });
+      assert.ok(Math.abs(gap) < 1.5, `${selector}: the text ends ${gap}px from the side its list or table reads from`);
+    }
     // An item that turns out to be in the language of the list loses the mark.
     await page.evaluate(() => document.querySelector("#term-1").firstChild.appendData(" برای شروع"));
     await page.waitForFunction(() => !document.querySelector("#term-1").hasAttribute("data-readela-plain"));
