@@ -126,6 +126,8 @@ The minimum browser versions declared in the manifests (Chrome 121, Firefox
 dated evidence, newest first; a later file supersedes an earlier one where
 they differ:
 
+- [docs/evidence/2026-12-27-readela-defect-review.md](docs/evidence/2026-12-27-readela-defect-review.md)
+  (seven defects found in a review of 0.5.1, corrected after it)
 - [docs/evidence/2026-12-26-readela-0.5.1-release.md](docs/evidence/2026-12-26-readela-0.5.1-release.md)
   (0.5.1: the store pages in Persian and Arabic)
 - [docs/evidence/2026-12-23-readela-0.5.0-release.md](docs/evidence/2026-12-23-readela-0.5.0-release.md)
