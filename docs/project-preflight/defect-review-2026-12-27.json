@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "light-assertion",
+  "recordPath": "docs/project-preflight/defect-review-2026-12-27.json",
+  "recordDate": "2026-12-27",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.28",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "defect-review-2026-12-27",
+    "title": "Review of version 0.5.1 and correction of the defects found",
+    "authorizingDecisions": [
+      "DEC-116",
+      "DEC-160"
+    ],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner instruction of 2026-12-27 to review Readela separately, find its defects and shortcomings, and correct them. It covers corrections of what the extension already does and of the documents that describe it. It does not authorize: a new permission, host, site or platform; a stored form; a version, a tag, a release or a store submission; a change of the listing text or images."
+  },
+  "baseCommit": "5e2e4738884f19f083aacf44bab324da8e0d3b64",
+  "parentPreflight": {
+    "record": null,
+    "reused": false,
+    "reason": "A new bounded unit of corrections."
+  },
+  "scope": {
+    "inScope": [
+      "This record.",
+      "Corrections in src/core, src/page and src/ui of defects reproduced on the base commit, with their tests.",
+      "README.md, docs/architecture.md and docs/privacy-and-permissions.md where they describe what is corrected or are out of date.",
+      "One dated evidence file."
+    ],
+    "outOfScope": [
+      "Gemini and Microsoft Edge, which are separate work units.",
+      "The manifest, permissions, match patterns, web-accessible resources, stored forms, fonts, icons, dependencies, the version, store listings and the privacy policy."
+    ]
+  },
+  "fullPreflightTrigger": {
+    "fired": false,
+    "assessment": "Bounded corrections. No Capability, baseline identity, architecture or trust boundary changes; nothing new is read, stored or sent. Reversal is a revert."
+  },
+  "risk": {
+    "tier": "T2",
+    "note": "Changes what a page shows for lists, tables and Return. Held by unit and end-to-end tests in both browsers and by the matched cost measurement."
+  }
+}
