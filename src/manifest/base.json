@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Readela",
+  "name": "__MSG_name__",
   "short_name": "Readela",
   "description": "__MSG_description__",
   "default_locale": "en",

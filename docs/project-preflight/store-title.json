@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "light-assertion",
+  "recordPath": "docs/project-preflight/store-title.json",
+  "recordDate": "2026-12-27",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.28",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "store-title",
+    "title": "A store title that says what Readela does",
+    "authorizingDecisions": [
+      "DEC-116",
+      "DEC-160"
+    ],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner approval of 2026-12-27 of the proposed store title: \"Readela: Easy Reading for AI Chats\" in English, and Persian and Arabic titles that begin with right-to-left, with the next version. The product name stays Readela. It does not authorize a version, a release or a submission, and 0.5.1 stays as released."
+  },
+  "baseCommit": "5e2e4738884f19f083aacf44bab324da8e0d3b64",
+  "parentPreflight": {
+    "record": null,
+    "reused": false,
+    "reason": "A new bounded change of store text."
+  },
+  "scope": {
+    "inScope": [
+      "This record, committed first.",
+      "The manifest name and its text in src/_locales/ in English, Persian and Arabic; the unit test of the store text.",
+      "docs/store-listing.md and docs/architecture.md where they describe the name."
+    ],
+    "outOfScope": [
+      "What runs in a page, the popup, the toolbar title, short_name, permissions, stored forms, fonts, icons and images.",
+      "The version, the tag, the release and the pages of 0.5.1 in the stores.",
+      "The privacy documents: nothing they describe changes."
+    ]
+  },
+  "fullPreflightTrigger": {
+    "fired": false,
+    "assessment": "One packaged sentence for each language. No Capability, baseline identity, architecture or trust boundary changes. Reversal is a revert before the next release."
+  }
+}

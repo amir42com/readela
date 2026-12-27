@@ -20,7 +20,7 @@ without notice, so a label is matched by what it asks for.
 
 | | |
 | --- | --- |
-| Name as shown | Readela (manifest `name` and `short_name`) |
+| Name as shown | Readela, up to 0.5.1. From the next version, the Store title below |
 | Version | 0.5.1. It is submitted to the Chrome Web Store only: Firefox Add-ons takes the text of a page without a new version, so 0.5.0 stays the version there. Microsoft Edge Add-ons starts with it |
 | Publisher / developer | Amir42 |
 | Author | Amir |
@@ -41,6 +41,28 @@ without notice, so a label is matched by what it asks for.
 | Chrome Web Store item | `bmdgcjmdaliachiboghdeeodlkbjojlf` |
 | Firefox add-on ID | readela@amir42.com (slug `readela`) |
 | Price | Free |
+
+### Store title (from the next version)
+
+The product is called Readela. In a store a new reader does not know the name, so
+the title adds what it does; the Persian and Arabic ones begin with what readers
+of these languages look for, right-to-left (the owner's decision of 2026-12-27).
+Version 0.5.1 is published under the name Readela alone, and nothing here is
+entered for it.
+
+The title is the manifest `name`, kept in `src/_locales/<language>/messages.json`.
+The Chrome Web Store and Microsoft Edge Add-ons take it from the package. Firefox
+Add-ons does not take it for an add-on it already has: there it is typed on the
+product page. The limit is 45 characters, the smallest among the stores. The
+browser shows the same title in its list of extensions and when it asks to
+install; the toolbar button and `short_name` stay Readela.
+
+| Language | Title | Characters |
+| --- | --- | --- |
+| English | Readela: Easy Reading for AI Chats | 34 |
+| Persian | راست‌چین و خوانا: چت هوش مصنوعی با Readela | 42 |
+| Arabic | من اليمين إلى اليسار لمحادثات AI مع Readela | 43 |
+| Persian, typed on Firefox Add-ons | راست چین و خوانا: چت هوش مصنوعی با Readela | 42 |
 
 ### Short summary (one sentence, 121 characters)
 
@@ -470,7 +492,7 @@ describes what the public version does not do.
 
 | Field | Action |
 | --- | --- |
-| Name | Leave as it is: Readela |
+| Name | For 0.5.0 and 0.5.1: Readela. With the next version: the Store title above, in English, and in Persian the one typed on Firefox Add-ons |
 | Add-on URL (slug) | Leave as it is: readela |
 | Summary (max 250 characters) | Replace with the Short summary above |
 | Description | Replace with the Description above |
