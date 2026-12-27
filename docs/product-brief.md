@@ -5,8 +5,9 @@ with the owner's accepted decisions (DEC-100, DEC-102, DEC-103, DEC-104).
 Revised on 2026-10-10 for version 0.3.0 under DEC-116 and DEC-136 and the
 owner's instruction of that day, again the same day under DEC-140 after the
 owner's first review of the 0.3.0 build, again under DEC-141 and DEC-142
-after the second, on 2026-10-11 by the owner's instruction after the third, and
-on 2026-12-23 for the next version, after the owner chose its design. Approval of this brief and the
+after the second, on 2026-10-11 by the owner's instruction after the third,
+on 2026-12-23 for the next version, after the owner chose its design, and on
+2026-12-27 for Microsoft Edge (DEC-116). Approval of this brief and the
 project's managerial status are tracked in the managerial system, not in this
 file.
 
@@ -37,7 +38,8 @@ direction is one of its core capabilities, not the whole product.
 A reader of long answers from AI assistants in a desktop browser, in
 particular a reader of languages written right-to-left. Two sites are
 supported: **ChatGPT** (`chatgpt.com`) and **Claude** (`claude.ai`). Chrome and
-Firefox builds come from one shared codebase.
+Firefox builds come from one shared codebase; Microsoft Edge takes the Chrome
+build.
 
 ## Scope
 
@@ -250,7 +252,7 @@ place is saved, the page is not read at all.
 ## Languages, sites and browsers
 
 Persian, Arabic, Hebrew, English and mixed-script text are in scope, on
-ChatGPT and Claude, in Chrome and Firefox. Support is claimed only for what
+ChatGPT and Claude, in Chrome, Firefox and Microsoft Edge. Support is claimed only for what
 was checked; the dated evidence under `docs/evidence/` states exactly which
 browser versions, sites and cases were exercised and how.
 
@@ -269,8 +271,8 @@ in [privacy-and-permissions.md](privacy-and-permissions.md).
 
 ## Distribution
 
-Public distribution is through the **Chrome Web Store** and **Firefox Add-ons
-(AMO)**. Store submission, signing and publication of any version are separate
+Public distribution is through the **Chrome Web Store**, **Firefox Add-ons
+(AMO)** and, from 0.5.1, **Microsoft Edge Add-ons**. Store submission, signing and publication of any version are separate
 steps with their own authorization; the dated evidence records what was
 submitted and what each store reported.
 
@@ -283,9 +285,8 @@ submitted and what each store reported.
   removal of all at once; a floating or movable control on the page; an
   entry in the browser's context menu; a key recorder of Readela's own.
 - Per-site preferences, other websites.
-- Safari and Microsoft Edge. Safari is an accepted planned public platform
-  (DEC-104) and Edge a planned later one (DEC-116); nothing here implements
-  either.
+- Safari. It is an accepted planned public platform (DEC-104); nothing here
+  implements it. Microsoft Edge for Android.
 - A general dark mode or recolouring of whole sites.
 - Voice transcription, AI services, translation, accounts, cloud sync,
   analytics and native applications.
