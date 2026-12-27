@@ -28,6 +28,9 @@ The same Firefox package also declares Firefox for Android
 exactly the same permissions there; Firefox for Android grants them at
 installation, without a separate prompt for each site.
 
+Microsoft Edge takes the Chrome package as it is, so everything said here of
+Chrome holds there.
+
 ## Other manifest entries with a trust effect
 
 | Manifest entry | Why it is needed | Effect and limit |
@@ -163,7 +166,10 @@ the popup from the extension's own storage, not from a page.
    are not part of the packaged extension.
 8. Adding a permission, a match pattern, a web-accessible resource, a stored
    field, a message or a network request requires updating this document and
-   the Product Brief in the same change.
+   the Product Brief in the same change. A change of what the reader is told
+   goes into both `privacy-policy.md` and `privacy-policy-edge.md`: Microsoft
+   asks for a policy that speaks of its own browser, so there are two, and a
+   unit test holds the second to the sites and permissions of the manifest.
 9. Readela does work in a page only while it has something to keep current.
    Off, and with every aspect Original and nothing bookmarked, it observes
    nothing and runs no timer. Otherwise it observes changes to the document

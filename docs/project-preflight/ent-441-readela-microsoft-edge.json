@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "light-assertion",
+  "recordPath": "docs/project-preflight/ent-441-readela-microsoft-edge.json",
+  "recordDate": "2026-12-27",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.28",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "ENT-441",
+    "title": "Readela on Microsoft Edge: the released package checked in Edge, the listing and the privacy policy for its store",
+    "authorizingDecisions": ["DEC-116", "DEC-104", "DEC-160"],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner instruction of 2026-12-27 to add Microsoft Edge and do all of its work. It is the one go-ahead for the platform and covers: the checks in Edge, the listing text and logo, the privacy policy page for Edge and the matching changes of the documents. It does not authorize: a new permission, host or stored form; a new version, tag or release; opening a developer account; submission to Microsoft Edge Add-ons, which is the owner's own step."
+  },
+  "baseCommit": "5e2e4738884f19f083aacf44bab324da8e0d3b64",
+  "parentPreflight": {
+    "record": "docs/project-preflight/ent-435-readela-0.5.1-persian-arabic-store-pages.json",
+    "reused": false,
+    "reason": "That record covers the 0.5.1 release only. This is a new bounded work unit on the package that release made."
+  },
+  "scope": {
+    "inScope": [
+      "This record, committed first on the working branch from baseCommit.",
+      "test/e2e/run.mjs and .github/workflows/tests.yml: Microsoft Edge as a browser of the end-to-end suite, on the Chrome package.",
+      "docs/store-listing.md, a logo of 300x300 with the script that draws it, and a unit test of the Edge text.",
+      "docs/privacy-policy-edge.md, docs/privacy-policy.md and docs/privacy-and-permissions.md.",
+      "README.md, docs/architecture.md, docs/product-brief.md, docs/project-instructions.md and docs/release-recovery.md where they name the browsers or the stores; dated evidence; pull requests and their merge into main."
+    ],
+    "outOfScope": [
+      "Everything under src/, and so both packages: Edge takes the released Chrome package of v0.5.1 byte for byte.",
+      "Edge for Android, and any other browser.",
+      "Another supported site.",
+      "The text and images on the Chrome Web Store and Firefox Add-ons.",
+      "The repository ruleset and its required checks."
+    ]
+  },
+  "fullPreflightTrigger": {
+    "fired": false,
+    "assessment": {
+      "projectStartedOrResumed": "No. Work has continued since the 0.5.1 release of 2026-12-26.",
+      "capabilitiesChanged": "No. The declared set stays [\"web-interface\"].",
+      "baselineIdentityChanged": "No. dev-standards v0.6.0 at f35e1025bf6cc0fcedbf7528b41a00ceaebf04d8, effective policy sha256:b671fdd9a246661e047d243a5611baecca1aaaa0baf85aa2398caee48c6da692; the verifier passed on 2026-12-27.",
+      "protocolChanged": "No. Revision v1.28, as for the last record.",
+      "architectureOrTrustBoundaryChanged": "No. The same package, with the same permissions, is offered to one more browser built on the same engine.",
+      "scopeExpandedBeyondCurrentPreflight": "Not applicable; see parentPreflight.",
+      "conformanceOrExceptionsInvalid": "No. Exceptions remain none."
+    }
+  },
+  "risk": {
+    "tier": "T2",
+    "note": "Nothing that is packaged changes. A published store version can only be superseded, so what is submitted is the released archive, bound to its tag by SHA-256."
+  },
+  "ordering": "This assertion committed first; the change; integration Gate bound to the exact head and green hosted checks; merge; the submission kit from the released archive; the owner's submission; close-out evidence from what the store shows.",
+  "gates": {
+    "implementation": {
+      "result": "PASS",
+      "evaluatedOn": "2026-12-27",
+      "covers": "Commits on the working branch from baseCommit within scope.inScope, their push, and a pull request against main. It does not cover the merge or a submission."
+    },
+    "integration": { "result": "NOT_YET_EVALUATED", "evaluatedAt": "Before the merge. Recorded in dated evidence or the pull request." }
+  },
+  "invalidators": [
+    "Anything packaged would have to change for Edge.",
+    "The end-to-end suite fails in Edge on the package of v0.5.1.",
+    "Declared Capabilities or Exceptions change, or the applicable baseline identity changes."
+  ]
+}

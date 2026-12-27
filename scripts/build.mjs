@@ -1,6 +1,7 @@
 // Builds one loadable extension directory per browser from the shared source:
 //
-//   dist/chrome/    load with chrome://extensions > Load unpacked
+//   dist/chrome/    load with chrome://extensions > Load unpacked; Microsoft
+//                   Edge takes the same directory and the same archive
 //   dist/firefox/   load with about:debugging > Load Temporary Add-on
 //
 // With --package it also writes evaluation archives to dist/packages/.

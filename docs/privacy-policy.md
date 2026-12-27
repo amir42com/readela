@@ -1,7 +1,8 @@
 # Readela privacy policy
 
 **Readela by Amir42**: browser extension for Chrome and Firefox, including
-Firefox for Android. This policy applies from version 0.2.0. It was changed on
+Firefox for Android. Readers in Microsoft Edge have
+[a page of their own](privacy-policy-edge.md) that says the same. This policy applies from version 0.2.0. It was changed on
 2026-10-13 to describe version 0.3.0, and on 2026-10-31 to add Firefox for
 Android, which Readela supports from version 0.4.0, and on 2026-12-23 to
 describe version 0.5.0. Where a statement applies only from a later version, it
