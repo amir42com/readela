@@ -1807,6 +1807,32 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.waitForFunction(() => !document.querySelector("#p-inline").hasAttribute("data-readela-flash"), { timeout: 6000 });
     assert.deepEqual(await places(page), ["p-inline:exact"]);
 
+    // A reader who scrolls on as soon as the place is there has taken over:
+    // the conversation is not pulled back to it.
+    await scrollTo("end");
+    await page.evaluate(() => {
+      const scroller = document.querySelector("#scroller");
+      const end = scroller.scrollTop;
+      let last = null;
+      window.readelaLeft = false;
+      const watch = setInterval(() => {
+        const top = scroller.scrollTop;
+        const resting = top !== end && top === last;
+        last = top;
+        if (!resting) return;
+        clearInterval(watch);
+        scroller.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 100 }));
+        scroller.scrollTop = end;
+        window.readelaLeft = true;
+      }, 30);
+    });
+    await placeButton("return");
+    await waitForNote("Return stopped. Your place is still saved.");
+    assert.equal(await page.evaluate(() => window.readelaLeft), true);
+    await sleep(900);
+    assert.equal(await inView("p-inline"), false, "the reader stays where they scrolled to");
+    assert.deepEqual(await places(page), ["p-inline:exact"]);
+
     if (input) {
       // With reduced motion the jump is immediate and nothing is animated.
       await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
@@ -1880,14 +1906,28 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await loadPopup(popup, popupAddress);
     await popup.waitForFunction(() => document.querySelector("#place-save-text").textContent === "Save my place", { polling: 200 });
     assert.deepEqual(await buttons(), { save: "Save my place", saveOff: false, returnOff: true, clearOff: true });
-    // A page that shows no conversation cannot hold one.
+    // A page whose address names no conversation cannot hold one. Replies on it
+    // (a temporary conversation, a shared one) are read like any other, and
+    // the popup says so.
     await page.evaluate(() => history.pushState({}, "", "/"));
+    await loadPopup(popup, popupAddress);
+    await waitForPageNote("Working on this page");
+    assert.deepEqual(await buttons(), { save: "Save my place", saveOff: true, returnOff: true, clearOff: true });
+    // Without replies it is a new chat.
+    const prose = "data-markdown-text-style";
+    await page.evaluate((name) => {
+      window.readelaReplies = [...document.querySelectorAll(`[${name}]`)];
+      for (const reply of window.readelaReplies) reply.removeAttribute(name);
+    }, prose);
     await loadPopup(popup, popupAddress);
     await waitForPageNote("Nothing to read here yet");
     assert.equal(await popup.$eval("#card", (element) => element.hidden), true, "a new chat is not a fault, and nothing is said about one");
     assert.deepEqual(await buttons(), { save: "Save my place", saveOff: true, returnOff: true, clearOff: true });
 
-    await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture"));
+    await page.evaluate((name) => {
+      for (const reply of window.readelaReplies) reply.setAttribute(name, "assistant-message");
+      history.pushState({}, "", "/c/readela-fixture");
+    }, prose);
     await waitForPlace(page, "p-twin-again");
     await loadPopup(popup, popupAddress);
     await waitForState("Move here");
@@ -4439,6 +4479,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.deepEqual(await warned("#status"), { text: "Could not save your changes.", warning: true, sign: true });
       whole(await measure(), 600, "after a change that was not stored");
       await ui.screenshot({ path: path.join(results, `${name}-popup-not-stored.png`) });
+      // Said also when it was Readela itself that was to be turned off.
+      await pick("#enabled");
+      await ui.waitForFunction(() => document.documentElement.hasAttribute("data-off"), { polling: 100 });
+      assert.equal(await ui.$eval("#status", (element) => element.textContent !== "" && element.getClientRects().length > 0), true, "a refused change is said while the popup shows Off");
+      await pick("#enabled");
       await ui.evaluate(() => {
         (globalThis.browser ?? globalThis.chrome).storage.local.set = globalThis.readelaSet;
       });
