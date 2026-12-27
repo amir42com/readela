@@ -1009,6 +1009,50 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     assert.deepEqual((await inspect(page, ["#composer-textarea"]))["#composer-textarea"].marks, []);
   });
 
+  await step("in a right-to-left answer a list of names and a table with right-to-left headings read right-to-left, and left-to-right items and cells keep the order of their own signs", async () => {
+    await page.evaluate(() => {
+      const turn = document.createElement("div");
+      turn.className = "turn";
+      turn.id = "turn-terms";
+      turn.dataset.messageAuthorRole = "assistant";
+      turn.innerHTML = `<p>برای این کار چند زبان پیشنهاد می‌شود:</p>
+        <ul id="ul-terms"><li id="term-1">Python</li><li id="term-2">C++</li><li id="term-3">.env</li></ul>
+        <ol id="ol-loose"><li><p>تنظیم سرور</p></li><li id="loose-2"><p id="loose-2-p">What next?</p></li></ol>
+        <p>مراحل به انگلیسی:</p>
+        <ol id="ol-steps"><li id="step-1">Install the package from the registry.</li><li>Run all of the tests twice.</li></ol>
+        <table id="table-terms"><thead><tr><th>زبان</th><th>کاربرد</th></tr></thead>
+        <tbody><tr><td id="cell-1">C++</td><td id="cell-2" style="text-align: center">Game engines, system tools!</td></tr></tbody></table>`;
+      document.querySelector("#composer-form").before(turn);
+    });
+    await waitForMark(page, "#table-terms", "rtl");
+    await waitForMark(page, "#ul-terms", "rtl");
+    await waitForMark(page, "#ol-steps", "ltr");
+    await page.waitForSelector("#cell-1[data-readela-plain]");
+    const plain = (selector) => page.$eval(selector, (element) => element.getAttribute("data-readela-plain"));
+    assert.equal(await plain("#term-2"), "right");
+    assert.equal(await plain("#loose-2"), null, "the paragraph in the item holds the text");
+    assert.equal(await plain("#loose-2-p"), "right");
+    assert.equal(await plain("#step-1"), null);
+    assert.equal(await plain("#cell-2"), "", "a centred cell stays centred");
+    assert.ok((await characterLeft(page, "#term-2", "C")) < (await characterLeft(page, "#term-2", "+")));
+    assert.ok((await characterLeft(page, "#term-3", ".")) < (await characterLeft(page, "#term-3", "e")));
+    assert.ok((await characterLeft(page, "#loose-2-p", "W")) < (await characterLeft(page, "#loose-2-p", "?")));
+    assert.ok((await characterLeft(page, "#cell-1", "C")) < (await characterLeft(page, "#cell-1", "+")));
+    assert.ok((await characterLeft(page, "#cell-2", "G")) < (await characterLeft(page, "#cell-2", "!")));
+    // The text stands at the side the list reads from.
+    const gap = await page.evaluate(() => {
+      const item = document.querySelector("#term-2");
+      const range = document.createRange();
+      range.selectNodeContents(item);
+      return item.getBoundingClientRect().right - range.getBoundingClientRect().right;
+    });
+    assert.ok(Math.abs(gap) < 1, `the text ends ${gap}px from the marker's side`);
+    // An item that turns out to be in the language of the list loses the mark.
+    await page.evaluate(() => document.querySelector("#term-1").firstChild.appendData(" برای شروع"));
+    await page.waitForFunction(() => !document.querySelector("#term-1").hasAttribute("data-readela-plain"));
+    await page.evaluate(() => document.querySelector("#turn-terms").remove());
+  });
+
   await step("streamed text is followed as it arrives", async () => {
     await page.evaluate(() => {
       const turn = document.createElement("div");

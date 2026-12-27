@@ -5,7 +5,7 @@ import {
   decideDirection,
   directionOfText,
   isAddressText,
-  measureScripts,
+  isLeftToRightText, measureScripts,
   resolveDirection,
 } from "../../src/core/index.js";
 
@@ -168,6 +168,32 @@ test("a list in doubt is decided by its items, a table or a quotation by its wor
   // Without its items (a table, a quotation) the same words decide by their share.
   assert.equal(resolveDirection({ counts: whole(checklist), mode: "auto" }), "ltr");
   assert.equal(decideDirection({ rtl: 3, ltr: 6 }), "ltr");
+});
+
+test("a list of names and terms takes the direction of a right-to-left text around it; a list of sentences does not", () => {
+  const items = (texts) => texts.map((text) => measureScripts(text));
+  const whole = (texts) => measureScripts(texts.join(" "));
+  const decide = (texts, context) => resolveDirection({ counts: whole(texts), mode: "auto", context, parts: items(texts) });
+  const terms = ["Python", "C++", "Node.js (LTS)", "Visual Studio Code"];
+  assert.equal(decide(terms, "rtl"), "rtl");
+  assert.equal(decide(terms, "ltr"), "ltr");
+  assert.equal(decide(terms, null), "ltr");
+  assert.equal(decide(["Install the package", "Run the tests"], "rtl"), "ltr");
+  // The explicit choice still wins.
+  assert.equal(resolveDirection({ counts: whole(terms), mode: "ltr", context: "rtl", parts: items(terms) }), "ltr");
+});
+
+test("where its words leave a table in doubt, its headings decide", () => {
+  const counts = { rtl: 2, ltr: 14 };
+  assert.equal(resolveDirection({ counts, mode: "auto", head: { rtl: 2, ltr: 0 } }), "rtl");
+  assert.equal(resolveDirection({ counts, mode: "auto", head: { rtl: 0, ltr: 3 } }), "ltr");
+  assert.equal(resolveDirection({ counts, mode: "auto", head: { rtl: 1, ltr: 4 } }), "ltr");
+  assert.equal(resolveDirection({ counts, mode: "auto", head: null }), "ltr");
+});
+
+test("left-to-right text is text with letters and none of them right-to-left", () => {
+  for (const text of ["C++", ".env", "What next?", "Ελληνικά", "中文"]) assert.equal(isLeftToRightText(text), true, text);
+  for (const text of ["", "42", "+", "زبان C++", "עברית", undefined]) assert.equal(isLeftToRightText(text), false, String(text));
 });
 
 test("an explicit direction overrides the automatic decision", () => {

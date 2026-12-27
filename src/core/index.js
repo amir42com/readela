@@ -1,11 +1,12 @@
 // Readela core: portable reading rules with no DOM, browser-extension API or
 // UI dependency.
 
-export { measureScripts } from "./script.js";
+export { measureScripts, isLeftToRightText } from "./script.js";
 export {
   DIRECTION,
   RTL_SHARE_THRESHOLD,
   RTL_LEAD_SHARE,
+  TERM_WORDS,
   decideDirection,
   resolveDirection,
   directionOfText,

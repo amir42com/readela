@@ -15,6 +15,7 @@ const RTL_LETTER =
   /(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
 
 const LETTER = /\p{L}/u;
+const LTR_LETTER = /(?=\p{L})[^\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
 
 // Web addresses and e-mail addresses are Latin by syntax, not by language, so
 // they would otherwise make a right-to-left sentence look left-to-right.
@@ -69,4 +70,16 @@ export function measureScripts(text) {
     counts.last = kind;
   }
   return counts;
+}
+
+/**
+ * Whether a text has letters, and none of them right-to-left: a name, a term
+ * or a sentence in Latin letters. Set in a right-to-left line, its first and
+ * last signs would change sides ("C++" shown as "++C").
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isLeftToRightText(text) {
+  return typeof text === "string" && LTR_LETTER.test(text) && !RTL_LETTER.test(text);
 }
