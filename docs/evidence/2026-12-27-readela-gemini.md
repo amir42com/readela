@@ -69,6 +69,18 @@ The optional access was also followed once with a separate script in Chrome 159 
 package: switched on in the popup, the page reloaded and Readela worked there;
 switched off, `permissions.contains` answered no.
 
+An independent review of the pull request found four things. Access taken back in the
+browser's own settings left Readela running in a page that was open: it is now let
+go at once, and the suite checks that. The button of the first page gave access but
+left the switch off if it had been turned off before: corrected and checked. The
+content script is now registered again when access is given. And in the synthetic page the ground
+of Night touched the reader's message, because the gap there was smaller than the 56
+pixels measured on the real site: the synthetic page was corrected.
+
+Access and reading after a restart of the browser are checked in Firefox. Chrome
+forgets an extension installed by the test protocol when it closes, so that was not
+checked there.
+
 Firefox gives the manifest's file names back as absolute addresses and refuses those when a
 script is registered. The first run there showed it; `access.js` now names them
 relative to the extension.
@@ -108,7 +120,10 @@ code as the others.
   question for the access on any platform.
 - On the real Gemini: code, tables, mathematics and lists (the two conversations had
   none), a reply while it streams, a long conversation that loads its earlier part, a custom
-  assistant, a shared conversation, the panel beside a conversation.
+  assistant, a shared conversation, the panel beside a conversation. Under a reading
+  theme opposite to the site's, the row of controls under a table keeps the site's
+  ground and shows as a strip; how wide it is there was not seen.
+- Gemini after a restart of Chrome or Edge.
 - Gemini in Firefox for Android, and in Microsoft Edge outside the automated suite.
 - An update from the published version in a store; that it asks for nothing follows
   from the browsers' documentation of optional host permissions and `scripting`.
