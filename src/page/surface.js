@@ -102,6 +102,19 @@ export function createSurface(page, column) {
     return false;
   }
 
+  // Whether an element is nothing but the frame around one unit the adapter
+  // names, on a site that sets each block in a column of its own by its frame:
+  // the space the frame leaves beside the unit is the response's.
+  function onlyWrapsUnit(element) {
+    if (!site.blockColumn) return false;
+    let node = element;
+    while (node.childElementCount === 1 && !hasOwnText(node)) {
+      node = node.firstElementChild;
+      if (node.matches(site.capsule)) return true;
+    }
+    return false;
+  }
+
   // Whether `element`, a root of response text by the adapter's word, is one
   // Readela may own: inside the conversation shown, outside everything that is
   // never touched (somewhere to type included), and neither in nor around a
@@ -286,7 +299,8 @@ export function createSurface(page, column) {
       holdsBlocks = true;
       break;
     }
-    if (!holdsBlocks || hasOwnText(child)) return "unit";
+    if (!holdsBlocks) return onlyWrapsUnit(child) ? "inner" : "unit";
+    if (hasOwnText(child)) return "unit";
     return !holdsOutsideUnits(child, RICH) || blocksIn(child) === blocksIn(container) ? "inner" : "unit";
   }
 

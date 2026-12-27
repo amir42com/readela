@@ -22,7 +22,8 @@
       "64": "icons/icon-64.png"
     }
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "scripting"],
+  "optional_host_permissions": ["https://gemini.google.com/*"],
   "commands": {
     "bookmark": {
       "description": "Save my place in the conversation, or move it here"
@@ -37,7 +38,7 @@
   "web_accessible_resources": [
     {
       "resources": ["fonts/Vazirmatn-NL-wght.woff2", "fonts/InterVariable.woff2", "fonts/InterVariable-Italic.woff2"],
-      "matches": ["https://chatgpt.com/*", "https://claude.ai/*"]
+      "matches": ["https://chatgpt.com/*", "https://claude.ai/*", "https://gemini.google.com/*"]
     }
   ],
   "content_scripts": [

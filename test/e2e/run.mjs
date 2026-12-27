@@ -41,6 +41,8 @@ const claudeSource = readFileSync(path.join(root, "test", "e2e", "fixtures", "cl
 const longSource = readFileSync(path.join(root, "test", "e2e", "fixtures", "claude-long-conversation.html"), "utf8");
 const FIXTURE_URL = "https://chatgpt.com/c/readela-fixture";
 const CLAUDE_FIXTURE_URL = "https://claude.ai/chat/readela-fixture";
+const geminiSource = readFileSync(path.join(root, "test", "e2e", "fixtures", "gemini-conversation.html"), "utf8");
+const GEMINI_FIXTURE_URL = "https://gemini.google.com/app/a1b2c3d4e5f60718";
 const LONG_FIXTURE_URL = "https://claude.ai/chat/readela-long-fixture";
 const chatgptLongSource = readFileSync(path.join(root, "test", "e2e", "fixtures", "chatgpt-long-conversation.html"), "utf8");
 const CHATGPT_LONG_URL = "https://chatgpt.com/c/readela-long-fixture";
@@ -54,6 +56,7 @@ const FIXTURES = {
   [FIXTURE_URL]: fixtureSource,
   "https://chatgpt.com/g/g-p-0123456789abcdef-fixture-project/c/readela-fixture": fixtureSource,
   [CLAUDE_FIXTURE_URL]: claudeSource,
+  [GEMINI_FIXTURE_URL]: geminiSource,
   [LONG_FIXTURE_URL]: longSource,
   [CHATGPT_LONG_URL]: chatgptLongSource,
   [COMPONENTS_URL]: componentsSource,
@@ -81,6 +84,7 @@ const PARTS = {
   "long-reopened": { opens: [CHATGPT_LONG_URL], bookmarks: true },
   idle: { opens: [], bookmarks: false, browsers: ["chrome", "edge"] },
   claude: { opens: [LONG_FIXTURE_URL], bookmarks: true },
+  gemini: { opens: [GEMINI_FIXTURE_URL], bookmarks: true },
   reading: { opens: [], bookmarks: false },
   components: { opens: [], bookmarks: true },
   popup: { opens: [], bookmarks: false },
@@ -773,6 +777,49 @@ const CLAUDE_PARTS = {
     "#c-ui-p", "#c-input", "#c-send", "#c-scroller",
   ],
 };
+
+const GEMINI_PARTS = {
+  name: "gemini",
+  sheet: "#g-md-fa",
+  site: "body",
+  text: ["#g-p-en-start", "#g-h-fa", "#g-li-fa-1", "#g-quote-p", "#g-th", "#g-math", "#g-p-en"],
+  link: "#g-link",
+  inlineCode: "#g-inline-code",
+  header: "#g-th",
+  units: [{ frame: "#g-code-frame", unit: "#g-code-group", inside: ["#g-code-label", "#g-pre", "#g-code", "#g-code-keyword", "#g-code-copy"] }],
+  outside: ["#g-row-new", "#g-row-other", "#g-bubble", "#g-user-p", "#g-user-en", "#g-like", "#g-input", "#g-ui-p", "#g-scroller"],
+};
+
+// The answer a reader gives when the browser asks whether Readela may work on
+// Gemini. No protocol can answer that question, so the access is given where
+// the browser itself keeps it: Chrome's own page of extensions, or Firefox's
+// record. Chrome then answers the switch in the popup without asking again,
+// as it does for a reader who had allowed it before.
+async function allowGemini(name, browser, popupUrl, allowed = true) {
+  const origin = "https://gemini.google.com/*";
+  const page = await browser.newPage();
+  try {
+    if (name === "firefox") {
+      // The load of this page is not reported by the protocol.
+      await page.goto("about:addons", { timeout: 3000 }).catch(() => {});
+      await page.evaluate(
+        async (id, given, change) => {
+          const { ExtensionPermissions } = globalThis.ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs");
+          await ExtensionPermissions[change](id, { origins: [given], permissions: [] }, globalThis.WebExtensionPolicy.getByID(id).extension);
+        },
+        FIREFOX_ADDON_ID,
+        origin,
+        allowed ? "add" : "remove",
+      );
+    } else {
+      await page.goto("chrome://extensions/");
+      const change = allowed ? "addHostPermission" : "removeHostPermission";
+      await page.evaluate((id, given, call) => globalThis.chrome.developerPrivate[call](id, given), new URL(popupUrl).host, origin, change);
+    }
+  } finally {
+    await page.close();
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Theme check, shared by the main suite and the Firefox dark-theme pass
@@ -2524,7 +2571,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
         .map((command) => [command.name, command.shortcut ?? ""]),
     );
     assert.deepEqual(held.map(([command, keys]) => `${command}:${keys}`).sort(), ["bookmark-remove:", "bookmark-return:", "bookmark:"]);
-    assert.deepEqual(declared.permissions, ["storage"]);
+    assert.deepEqual(declared.permissions, ["storage", "scripting"]);
     // A service worker in Chrome; in Firefox a script that is not kept running.
     if (name !== "firefox") assert.deepEqual(declared.background, { service_worker: "background.js" });
     else {
@@ -3159,7 +3206,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
           note: document.querySelector("#state-note").textContent,
           warning: shown("#card-sign"),
           reload: shown("#reload"),
-          sites: shown(".site"),
+          sites: shown("[data-opens]"),
           report: shown("#card-report"),
           place: shown("#place"),
         };
@@ -3211,11 +3258,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       ui.evaluate(() => {
         const element = document.activeElement;
         const style = getComputedStyle(element);
-        return { id: element.id || element.name || element.dataset.look, outline: `${style.outlineStyle} ${parseFloat(style.outlineWidth)}` };
+        return { id: element.id || element.name || element.dataset.look || element.dataset.site, outline: `${style.outlineStyle} ${parseFloat(style.outlineWidth)}` };
       });
-    // In the order they stand: Help, the switch, the looks, the settings, the
+    // In the order they stand: Help, the switch, the sites, the looks, the settings, the
     // place. What is not shown is not reached.
-    const order = ["help-open", "enabled", "original", "comfort", "paper", "night", "adjust", "theme", "direction", "font", "size", "spacing", "width", "place-save"];
+    const order = ["help-open", "enabled", "chatgpt", "claude", "gemini", "original", "comfort", "paper", "night", "adjust", "theme", "direction", "font", "size", "spacing", "width", "place-save"];
     for (const expected of order) {
       await ui.keyboard.press("Tab");
       visited.push(await focused());
@@ -4342,6 +4389,247 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   // -------------------------------------------------------------------------
   // The popup itself
 
+  // -------------------------------------------------------------------------
+  // Gemini: a site the reader allows, with a switch of its own like the others
+
+  await begin("gemini");
+  if (part === "gemini") {
+    const gemini = await openFixture(browser, requests, GEMINI_FIXTURE_URL);
+    const settle = () => sleep(400);
+    const onGemini = async (action) => {
+      await front(popup);
+      await action(popup);
+      await front(gemini);
+    };
+    const chooseOnGemini = (group, value) => onGemini((p) => press(p, `input[name="${group}"][value="${value}"]`));
+    const switchFor = (site) => onGemini((p) => press(p, `[data-site="${site}"]`));
+    const switches = () => popup.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-site]")].map((site) => [site.dataset.site, site.checked])));
+    const access = () => popup.evaluate(async () => (await (globalThis.browser ?? globalThis.chrome).permissions.getAll()).origins.includes("https://gemini.google.com/*"));
+    const off = () => popup.evaluate(async () => (await (globalThis.browser ?? globalThis.chrome).storage.local.get("readela.preferences"))["readela.preferences"].off);
+    const released = (target) => target.waitForFunction(() => document.querySelector("[data-readela-dir], [data-readela-top], [data-readela-mark]") === null, { timeout: 8000, polling: 200 });
+
+    await step("Gemini: until the reader allows it Readela is not there at all, and its switch is off", async () => {
+      await settle();
+      assert.equal(await access(), false);
+      assert.deepEqual(await switches(), { chatgpt: true, claude: true, gemini: false });
+      assert.deepEqual(await footprint(gemini), { marked: 0, customProperties: 0 });
+      assert.equal(await tabOf("Gemini"), null, "no one answers in that tab");
+    });
+
+    await step("Gemini: once allowed its switch stays on, and a page that is loaded again is read", async () => {
+      await allowGemini(name, browser, popupUrl);
+      await switchFor("gemini");
+      await popup.waitForFunction(() => document.querySelector("#site-note").textContent.startsWith("Readela now works in Gemini."), { polling: 200 });
+      assert.deepEqual(await switches(), { chatgpt: true, claude: true, gemini: true });
+      await gemini.reload({ waitUntil: "load" });
+      await waitForMark(gemini, "#g-p-en-start", "rtl");
+      await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Gemini")}`);
+      await waitForPageNote("Working on this page");
+      assert.deepEqual(await switches(), { chatgpt: true, claude: true, gemini: true });
+    });
+
+    await step("Gemini: only messages are read; mixed-direction replies, lists, quotations and the reader's own messages read correctly", async () => {
+      const facts = await inspect(gemini, [
+        "#g-h-fa", "#g-p-en-start", "#g-ul-fa", "#g-li-fa-1", "#g-quote", "#g-quote-p", "#g-table", "#g-user-p", "#g-p-en", "#g-ul-en", "#g-user-en",
+        "#g-inline-code", "#g-pre", "#g-math", "#g-math-block", "#g-link", "#g-code",
+      ]);
+      for (const selector of ["#g-h-fa", "#g-p-en-start", "#g-ul-fa", "#g-li-fa-1", "#g-quote", "#g-quote-p", "#g-table", "#g-user-p"]) assert.equal(facts[selector].direction, "rtl", selector);
+      for (const selector of ["#g-p-en", "#g-ul-en", "#g-user-en", "#g-inline-code", "#g-pre", "#g-math", "#g-link"]) assert.equal(facts[selector].direction, "ltr", selector);
+      assert.equal(parseFloat(facts["#g-ul-fa"].paddingRight), 32, "marker room at the reading start");
+      assert.equal(parseFloat(facts["#g-quote"].borderRightWidth), 4, "quotation bar at the reading start");
+      assert.equal(facts["#g-pre"].mark, null);
+      const outside = ["#g-row-new", "#g-row-this", "#g-row-this-title", "#g-ui-p", "#g-input", "#g-input-p", "#g-like", "#g-code-copy", "#g-export"];
+      for (const [selector, fact] of Object.entries(await inspect(gemini, outside))) assert.deepEqual(fact.marks, [], selector);
+      await gemini.click("#g-input");
+      await gemini.keyboard.type(" abc");
+      await sleep(200);
+      for (const [selector, fact] of Object.entries(await inspect(gemini, ["#g-input", "#g-input-p"]))) assert.deepEqual(fact.marks, [], selector);
+      const same = await gemini.evaluate((source) => {
+        const original = new DOMParser().parseFromString(source, "text/html").querySelector("#g-scroller");
+        const live = document.querySelector("#g-scroller");
+        return [live.textContent === original.textContent, live.querySelectorAll("*").length === original.querySelectorAll("*").length];
+      }, geminiSource);
+      assert.deepEqual(same, [true, true], "text and elements are the site's");
+      await gemini.screenshot({ path: path.join(results, `${name}-gemini-fixture.png`) });
+    });
+
+    await step("Gemini: width and size set the blocks in the middle of the region; a table keeps the room the site gives it, and a small window is never too narrow for the text", async () => {
+      const measured = () =>
+        gemini.evaluate(() => {
+          const box = (selector) => {
+            const { left, right, width } = document.querySelector(selector).getBoundingClientRect();
+            return { width: Math.round(width), middle: Math.round((left + right) / 2) };
+          };
+          const scroller = document.querySelector("#g-scroller");
+          return {
+            text: box("#g-p-en-start"), list: box("#g-ul-fa"), line: box("#g-hr"), code: box("#g-code-frame-2"), table: box("#g-table-scroll"), own: box("#g-bubble"), composer: box("#g-input"),
+            room: scroller.clientWidth - 24,
+            sideways: scroller.scrollWidth > scroller.clientWidth,
+          };
+        });
+      await gemini.setViewport({ width: 1500, height: 900 });
+      const before = await measured();
+      assert.equal(before.text.width, 708);
+      const wanted = { narrow: 576, wide: 960, full: before.room - 88 };
+      for (const size of ["page", "125"]) {
+        await chooseOnGemini("size", size);
+        await settle();
+        const plain = await measured();
+        assert.equal(plain.text.width, 708, `${size}: the column keeps its width`);
+        assert.ok(Math.abs(plain.list.width - before.list.width) <= 8, `${size}: ${plain.list.width} against ${before.list.width}`);
+        assert.equal(plain.text.middle, before.text.middle, size);
+        for (const [width, expected] of Object.entries(wanted)) {
+          await chooseOnGemini("width", width);
+          await settle();
+          const now = await measured();
+          for (const block of ["text", "list", "line"]) assert.ok(Math.abs(now[block].width - expected) <= 1, `${size}, ${width}: ${block} ${now[block].width} of ${expected}`);
+          assert.ok(Math.abs(now.code.width - expected) <= 1, `${size}, ${width}: code ${now.code.width}`);
+          for (const block of ["text", "list", "line", "code"]) assert.ok(Math.abs(now[block].middle - before.text.middle) <= 1, `${size}, ${width}: ${block} in the middle`);
+          assert.deepEqual([now.table, now.composer, now.sideways], [before.table, before.composer, false], `${size}, ${width}: the rest stays`);
+          if (size === "page") await gemini.screenshot({ path: path.join(results, `${name}-gemini-width-${width}.png`) });
+        }
+        await gemini.setViewport({ width: 700, height: 900 });
+        await settle();
+        const small = await measured();
+        assert.ok(small.text.width <= small.room && !small.sideways, `${size}: ${small.text.width} of ${small.room}`);
+        await gemini.setViewport({ width: 1500, height: 900 });
+        await chooseOnGemini("width", "page");
+      }
+      await chooseOnGemini("size", "page");
+      await settle();
+      assert.deepEqual(await measured(), before);
+      await gemini.setViewport({ width: 1100, height: 900 });
+    });
+
+    await step("Gemini: Paper and Night colour the replies only", async () => {
+      for (const scheme of schemes) {
+        if (input) await gemini.emulateMediaFeatures([{ name: "prefers-color-scheme", value: scheme }]);
+        await sleep(100);
+        await checkReadingThemes({ name, page: gemini, choose: chooseOnGemini, scheme, parts: GEMINI_PARTS, report });
+        // The space a code block's frame leaves beside it, and an equation on
+        // a line of its own, are the reply's: no strip of the site's ground.
+        await chooseOnGemini("theme", "paper");
+        await gemini.waitForFunction(() => document.querySelector("#g-md-fa").hasAttribute("data-readela-sheet"));
+        assert.deepEqual(await gemini.evaluate(() => ["#g-code-frame-2", "#g-math-block"].map((selector) => document.querySelector(selector).getAttribute("data-readela-island"))), [null, null]);
+        await chooseOnGemini("theme", "page");
+      }
+      if (input) await gemini.emulateMediaFeatures([]);
+    });
+
+    await step("Gemini: a place is saved, shown in the site's list, seen in a narrow window too, and found again after a reload", async () => {
+      await select("g-p-last", gemini);
+      await placeButton("save", gemini);
+      await waitForNote(SAVED);
+      await waitForPlace(gemini, "g-p-last");
+      const [item] = (await storedMarks()).items;
+      assert.match(item.m, /^[0-9a-f]{16}$/, "the turn is known by its id");
+      assert.doesNotMatch(JSON.stringify(item), /a1b2c3d4|5f60718a|React/);
+      const rows = () => gemini.evaluate(() => [...document.querySelectorAll("[data-readela-saved]")].map((link) => link.id));
+      assert.deepEqual(await rows(), ["g-row-this"]);
+      const drawn = await gemini.evaluate(() => {
+        const link = document.querySelector("#g-row-this");
+        const mark = getComputedStyle(link, "::after");
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector("#g-row-this-title"));
+        const frame = link.getBoundingClientRect();
+        return [parseFloat(mark.width), parseFloat(mark.height), frame.left + parseFloat(mark.left) + parseFloat(mark.width) <= range.getBoundingClientRect().left + 0.5];
+      });
+      assert.deepEqual(drawn, [8, 14, true], "clear of the row's text");
+      // Where the text begins 24px in from the edge of the region the ribbon
+      // stands in that space, not outside what is seen.
+      const ribbon = () =>
+        gemini.evaluate(() => {
+          const block = document.querySelector("[data-readela-mark]");
+          const mark = getComputedStyle(block, "::before");
+          const box = block.getBoundingClientRect();
+          const region = document.querySelector("#g-scroller").getBoundingClientRect();
+          const right = box.right - parseFloat(mark.right);
+          return { seen: right <= region.right && right - parseFloat(mark.width) >= box.right - parseFloat(getComputedStyle(block).paddingRight), outside: right > box.right };
+        });
+      assert.equal((await ribbon()).outside, true, "beside the text where there is room");
+      await gemini.setViewport({ width: 700, height: 900 });
+      await settle();
+      assert.deepEqual(await ribbon(), { seen: true, outside: false });
+      await gemini.screenshot({ path: path.join(results, `${name}-gemini-place-small.png`) });
+      await gemini.setViewport({ width: 1100, height: 500 });
+      await gemini.reload({ waitUntil: "load" });
+      await waitForPlace(gemini, "g-p-last");
+      await gemini.evaluate(() => getSelection().removeAllRanges());
+      await scrollTo("start", gemini, "#g-scroller");
+      await placeButton("return", gemini);
+      await waitForNote("You are back at your place.");
+      assert.equal(await inView("g-p-last", gemini, "#g-scroller"), true);
+      await placeButton("clear", gemini);
+      await waitForNote("Place removed.");
+      await waitForNoPlace(gemini);
+      assert.deepEqual(await rows(), []);
+      await gemini.setViewport({ width: 1100, height: 900 });
+    });
+
+    await step("each site has a switch of its own: off, its pages are the site's again at once and the others stay as they are; the choice is kept", async () => {
+      await waitForMark(page, "#p-en-start", "rtl");
+      await waitForMark(claude, "#c-p-en-start", "rtl");
+      await switchFor("claude");
+      await released(claude);
+      assert.deepEqual(await footprint(claude), { marked: 0, customProperties: 0 });
+      assert.deepEqual(await off(), ["claude"]);
+      await switchFor("chatgpt");
+      await released(page);
+      assert.deepEqual(await off(), ["chatgpt", "claude"]);
+      assert.equal(await gemini.$eval("#g-p-en-start", (element) => element.getAttribute("data-readela-dir")), "rtl", "Gemini stays as it is");
+      // The popup of a tab whose site is off says so, and offers no place there.
+      await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Claude")}`);
+      await waitForPageNote("Off in Claude");
+      assert.deepEqual(await popup.evaluate(() => ["#card", "#place"].map((selector) => document.querySelector(selector).getClientRects().length)), [0, 0]);
+      assert.deepEqual(await switches(), { chatgpt: false, claude: false, gemini: true });
+      await claude.reload({ waitUntil: "load" });
+      await settle();
+      assert.deepEqual(await footprint(claude), { marked: 0, customProperties: 0 }, "off after a reload as well");
+      await switchFor("claude");
+      await switchFor("chatgpt");
+      await waitForMark(claude, "#c-p-en-start", "rtl");
+      await waitForMark(page, "#p-en-start", "rtl");
+      await waitForPageNote("Working on this page");
+      assert.deepEqual(await off(), []);
+    });
+
+    await step("Gemini: access taken back in the browser's own settings lets go of the open page; the first page turns Gemini on again", async () => {
+      await allowGemini(name, browser, popupUrl, false);
+      await released(gemini);
+      assert.deepEqual(await footprint(gemini), { marked: 0, customProperties: 0 });
+      assert.deepEqual(await off(), ["gemini"]);
+      assert.equal(await access(), false);
+
+      // Access alone does not turn the switch on: the reader does, here on the first page.
+      await allowGemini(name, browser, popupUrl);
+      const first = await browser.newPage();
+      await first.goto(new URL("../welcome/welcome.html", popupUrl).href, { waitUntil: "domcontentloaded", timeout: 5000 }).catch(() => {});
+      await first.waitForFunction(() => document.querySelector("#gemini-allow")?.hidden === false, { timeout: 8000, polling: 200 });
+      await front(first);
+      await press(first, "#gemini-allow");
+      await first.waitForFunction(() => document.querySelector("#gemini-link").hidden === false && document.querySelector("#gemini-allow").hidden, { timeout: 8000, polling: 200 });
+      assert.deepEqual(await off(), []);
+      await first.close();
+      await front(gemini);
+      await waitForMark(gemini, "#g-p-en-start", "rtl");
+      await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Gemini")}`);
+      assert.deepEqual(await switches(), { chatgpt: true, claude: true, gemini: true });
+    });
+
+    await step("Gemini switched off: the open page is the site's again at once, and the access is given back", async () => {
+      await switchFor("gemini");
+      await released(gemini);
+      assert.deepEqual(await footprint(gemini), { marked: 0, customProperties: 0 });
+      await popup.waitForFunction(async () => !(await (globalThis.browser ?? globalThis.chrome).permissions.getAll()).origins.includes("https://gemini.google.com/*"), { timeout: 8000, polling: 200 });
+      assert.deepEqual(await off(), ["gemini"]);
+      await gemini.reload({ waitUntil: "load" });
+      await settle();
+      assert.equal(await tabOf("Gemini"), null, "Readela is not there any more");
+      assert.deepEqual(await switches(), { chatgpt: true, claude: true, gemini: false });
+    });
+    await gemini.close();
+  }
+
   await begin("popup");
   await step("popup: a selected choice, the keyboard focus and the off state are told apart, and not by colour alone", async () => {
     await front(ui);
@@ -4690,7 +4978,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       const store = (preferences) =>
         popup.evaluate(async (values) => {
           const extension = globalThis.browser ?? globalThis.chrome;
-          await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", ...values } });
+          await extension.storage.local.set({ "readela.preferences": { version: 2, enabled: true, direction: "auto", theme: "page", font: "page", size: "page", spacing: "page", width: "page", off: [], ...values } });
         }, preferences);
       assert.deepEqual((await storedMarks())?.items ?? [], [], "no bookmark is stored");
 
@@ -4774,7 +5062,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     // A part that changes no setting leaves the defaults, which are not stored.
     if (stored["readela.preferences"] !== undefined) {
       assert.deepEqual(Object.keys(stored["readela.preferences"]).sort(), [
-        "direction", "enabled", "font", "size", "spacing", "theme", "version", "width",
+        "direction", "enabled", "font", "off", "size", "spacing", "theme", "version", "width",
       ]);
     }
     if (bookmarks) assert.deepEqual(stored["readela.marks"], { version: 2, items: [] });
@@ -5007,6 +5295,28 @@ async function checkRestart(name) {
   }
 }
 
+// Gemini, once allowed, over a restart of the browser: the reader is not asked
+// again, and a page is read without a visit to the popup.
+async function checkGeminiRestart(name) {
+  const profile = mkdtempSync(path.join(os.tmpdir(), `readela-${name}-gemini-restart-`));
+  let browser = null;
+  try {
+    for (const time of ["first", "second"]) {
+      const started = await start(name, "light", profile);
+      browser = started.browser;
+      await started.welcome?.close();
+      if (time === "first") await allowGemini(name, browser, started.popupUrl);
+      const page = await openFixture(browser, [], GEMINI_FIXTURE_URL);
+      await waitForMark(page, "#g-p-en-start", "rtl");
+      await browser.close();
+      browser = null;
+    }
+  } finally {
+    await browser?.close().catch(() => {});
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+}
+
 // ---------------------------------------------------------------------------
 
 // One part, in this process. What it found goes to the process that started it.
@@ -5027,6 +5337,9 @@ async function runPart(name, part) {
 
   if (part === "restart") {
     await alone("a saved place survives a restart of the browser and is returned to afterwards", () => checkRestart(name));
+    // Chrome forgets an extension that the protocol installed, and with it what
+    // the reader allowed, when it is closed: there is nothing to restart there.
+    if (name === "firefox") await alone("Gemini that was allowed is still read after a restart of the browser", () => checkGeminiRestart(name));
     return report;
   }
 

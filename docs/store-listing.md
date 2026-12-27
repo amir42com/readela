@@ -29,9 +29,9 @@ without notice, so a label is matched by what it asks for.
 | Support | https://github.com/amir42com/readela/issues · hello@amir42.com |
 | Privacy policy | https://github.com/amir42com/readela/blob/main/docs/privacy-policy.md; for Microsoft Edge https://github.com/amir42com/readela/blob/main/docs/privacy-policy-edge.md |
 | License | MIT |
-| Supported sites | chatgpt.com, claude.ai |
+| Supported sites | chatgpt.com, claude.ai. From the next version also gemini.google.com, where the reader allows it |
 | Supported browsers | Chrome 121 or newer; Microsoft Edge 121 or newer, with the Chrome package; Firefox 140 or newer (desktop); Firefox for Android 142 or newer (from 0.4.0) |
-| Permissions | `storage`; content script on `https://chatgpt.com/*` and `https://claude.ai/*`. The same since 0.2.1: the update asks the reader for nothing new |
+| Permissions | `storage`; content script on `https://chatgpt.com/*` and `https://claude.ai/*`. The same since 0.2.1: the update asks the reader for nothing new. The next version adds `scripting` and, as an optional host, `https://gemini.google.com/*`; neither shows a warning or a question at the update |
 | Background component | one file, `background.js` (a service worker in Chrome, a script that is not kept running in Firefox): passes the three commands to the page, is the one writer of the stored places, and opens the first page once after an install |
 | Commands | `bookmark`, `bookmark-return`, `bookmark-remove`; no key suggested, the reader may assign one in the browser. Firefox for Android has no commands; there my place is used from the popup |
 | Web-accessible resources | three packaged font files, for those two sites only |
@@ -63,6 +63,74 @@ install; the toolbar button and `short_name` stay Readela.
 | Persian | راست‌چین و خوانا: چت هوش مصنوعی با Readela | 42 |
 | Arabic | من اليمين إلى اليسار لمحادثات AI مع Readela | 43 |
 | Persian, typed on Firefox Add-ons | راست چین و خوانا: چت هوش مصنوعی با Readela | 42 |
+
+### Gemini and the switch for each site (from the next version)
+
+The next version adds Gemini, which the reader switches on, and a switch for each
+site. The texts further down still describe 0.5.1 and are what is entered for it.
+When the version is raised, each text here replaces its counterpart in this file
+(and the summaries in `src/_locales/` as well), and this section goes.
+
+Summaries, in English (129 characters), Persian (121) and Arabic (129):
+
+```text
+Make long ChatGPT, Claude and Gemini answers easy to read: calm colours, a clear font, wider text and correct right-to-left text.
+```
+
+```text
+پاسخ‌های بلند ChatGPT، Claude و Gemini را راحت بخوانید: متن فارسی راست‌چین و درست، فونت خوانا، رنگ‌های آرام و متن پهن‌تر.
+```
+
+```text
+اقرأ إجابات ChatGPT وClaude وGemini الطويلة براحة: اتجاه صحيح للنص العربي من اليمين إلى اليسار، وخط واضح، وألوان هادئة، ونص أعرض.
+```
+
+In the Description, the first line names the three sites, one item is added after
+"Turn it off", and the line of the sites and the line of independence change:
+
+| Place | English | Persian | Arabic |
+| --- | --- | --- | --- |
+| First line | Long answers on ChatGPT, Claude and Gemini, made easy to read. | پاسخ‌های بلند ChatGPT، Claude و Gemini، راحت برای خواندن. | إجابات ChatGPT وClaude وGemini الطويلة، سهلة القراءة. |
+| New item | Choose your sites: turn it on or off for ChatGPT, Claude and Gemini separately. | سایت‌ها را خودتان انتخاب کنید: برای ChatGPT، Claude و Gemini جداگانه روشن یا خاموشش کنید. | اختر مواقعك: شغّله أو أوقفه لكل من ChatGPT وClaude وGemini على حدة. |
+| Sites, without the browsers | Works on chatgpt.com and claude.ai, and on gemini.google.com once you allow it. | روی chatgpt.com و claude.ai کار می‌کند، و با اجازه شما روی gemini.google.com. | يعمل على chatgpt.com وclaude.ai، وعلى gemini.google.com بعد أن تسمح له بذلك. |
+| Independence | Readela is an independent project, not affiliated with OpenAI, Anthropic or Google. | Readela پروژه‌ای مستقل است و به OpenAI، Anthropic یا Google وابسته نیست. | Readela مشروع مستقل، غير تابع لشركة OpenAI أو Anthropic أو Google. |
+
+The text for Firefox Add-ons in Persian takes the same changes, written without the
+zero-width non-joiner. The browsers keep a line of their own, one in each
+description, so that Microsoft Edge Add-ons can leave it out.
+
+Release notes:
+
+```text
+- New: Gemini. Switch it on in the popup; your browser asks you first.
+- New: a switch for each site. Turn Readela on or off for ChatGPT, Claude and Gemini separately.
+- Nothing changes on ChatGPT and Claude, and the update asks you for nothing.
+```
+
+Single purpose: "on chatgpt.com and claude.ai" becomes "on chatgpt.com, claude.ai
+and gemini.google.com". Storage: "(on or off," becomes "(on or off, the sites it is
+switched off for,". The Host permission text stays and gets a last sentence:
+
+```text
+https://gemini.google.com/* is an optional host permission: it is not granted at installation or by an update, and the browser asks the user only when they switch Gemini on in the popup or on the page after install. Switching Gemini off removes the access.
+```
+
+`scripting` is a new permission without a warning, and the dashboards ask for its
+reason:
+
+```text
+Used only to register Readela's own packaged content script for https://gemini.google.com/*, the optional site, because the manifest can name only sites whose access is granted at installation. The browser runs it there only while the user has granted access. No code is injected into any other page and none is remote.
+```
+
+For the reviewer, added to the notes (for Microsoft Edge Add-ons as well; they name
+no browser):
+
+```text
+New: Gemini as an optional site. To test: open the popup, switch Gemini on and accept the browser's question, then open or reload a conversation on gemini.google.com. Switch it off again: the access is removed and the page returns to normal. New permission: scripting, only to register the packaged content script for that optional site.
+```
+
+The search term "Gemini reader" would be an eighth for Microsoft Edge Add-ons, which
+takes seven; it replaces "reading comfort".
 
 ### Short summary (one sentence, 121 characters)
 

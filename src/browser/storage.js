@@ -19,6 +19,12 @@ export async function savePreferences(preferences) {
   await api.storage.local.set({ [PREFERENCES_KEY]: normalizePreferences(preferences) });
 }
 
+/** Switch Readela off for one site, whoever asks for it. */
+export async function switchOffFor(site) {
+  const preferences = await loadPreferences();
+  if (!preferences.off.includes(site)) await savePreferences({ ...preferences, off: [...preferences.off, site] });
+}
+
 /**
  * Change the stored places and return what is stored afterwards.
  *

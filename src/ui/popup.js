@@ -6,11 +6,12 @@
 // The line under the name says what Readela is doing on this page. Where it
 // is doing nothing, a plain message says why and what helps.
 
+import { OPTIONAL_SITE, dropAccess, hasAccess, requestAccess } from "../browser/access.js";
 import { api } from "../browser/api.js";
 import { askPage, reloadPage } from "../browser/messages.js";
 import { assignedShortcuts, openShortcutSettings } from "../browser/shortcut.js";
 import { hasPreferences, loadPreferences, savePreferences, watchMarks } from "../browser/storage.js";
-import { LOOKS, MARK_LIMIT } from "../core/index.js";
+import { LOOKS, MARK_LIMIT, isOnFor } from "../core/index.js";
 import { lookButtons, showLook } from "./looks.js";
 
 const GROUPS = ["theme", "direction", "font", "size", "spacing", "width"];
@@ -33,12 +34,12 @@ const STATE_NOTES = {
 const CARDS = {
   unavailable: {
     title: "Open a conversation to start",
-    text: "Readela works in ChatGPT and Claude. Already in a conversation? Reload the tab once.",
+    text: (sites) => `Readela works in ${sites}. Already in a conversation? Reload the tab once.`,
   },
   // The tab was reloaded and still does not answer.
   stillUnavailable: {
     title: "Open a conversation to start",
-    text: "There is nothing Readela can read in this tab. It works in ChatGPT and Claude.",
+    text: (sites) => `There is nothing Readela can read in this tab. It works in ${sites}.`,
   },
   unread: {
     title: "No replies found on this page",
@@ -50,6 +51,15 @@ const CARDS = {
     text: "Readela can set only some of the text here. If a reload does not help, the site has probably changed and Readela needs an update.",
     warning: true,
   },
+};
+
+const ALL_OFF = "Readela is switched off for every site. Turn on the one you read in.";
+
+// The site Readela reaches only after the reader has allowed it: the browser
+// asks when its switch is turned on.
+const SITE_NOTES = {
+  allowed: "Readela now works in Gemini. Reload a conversation that is already open.",
+  refused: "Readela still has no access to Gemini.",
 };
 
 // A page that is still loading is asked again this often, for this long.
@@ -95,6 +105,8 @@ const root = document.documentElement;
 /** @returns {any} */
 const $ = (id) => document.getElementById(id);
 const enabled = /** @type {HTMLInputElement} */ ($("enabled"));
+const siteSwitches = [.../** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll("[data-site]"))];
+const nameOf = (site) => site.labels[0].textContent;
 const placeButtons = {
   set: /** @type {HTMLButtonElement} */ ($("place-save")),
   go: /** @type {HTMLButtonElement} */ ($("place-return")),
@@ -113,6 +125,8 @@ let place = "none"; // whether this conversation has a place, or why there can b
 let total = null; // conversations with a place, on every supported site, from what is stored
 let said = null; // what the last action on the place has to say
 let before = null; // the reader's own mix that a look replaced
+let allowed = false; // whether the reader has allowed the site that is asked for
+let here = null; // the switch of the site in the tab, once the page has said its name
 
 // Requests to the page are answered one at a time and in the order they were
 // made, so a slow first report can never overwrite the result of a later action.
@@ -123,6 +137,7 @@ const ask = (request) => {
   asked = answer.catch(() => {});
   return answer;
 };
+const LIST = new Intl.ListFormat("en-AU");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // One line of words in its place, as plain words or as a warning.
@@ -132,12 +147,16 @@ function say(element, text, warning = false) {
   else delete element.dataset.kind;
 }
 
+const isSiteOn = (site) => isOnFor(preferences, site.dataset.site) && (allowed || site.dataset.site !== OPTIONAL_SITE);
+
 function render() {
   const on = preferences.enabled;
   const look = showLook(preferences);
   root.toggleAttribute("data-off", !on);
   enabled.checked = on;
   $("off-note").hidden = on;
+  $("sites").hidden = !on;
+  for (const site of siteSwitches) site.checked = isSiteOn(site);
   $("settings").hidden = !on;
   $("first-title").hidden = !first;
   $("mix").hidden = look !== null;
@@ -153,14 +172,19 @@ function render() {
 
 function renderPage() {
   const on = preferences.enabled;
-  $("state-note").textContent = STATE_NOTES[on ? page : "off"];
-  const card = on ? CARDS[page === "unavailable" && reloaded ? "stillUnavailable" : page] : undefined;
+  const offHere = on && here !== null && !isSiteOn(here);
+  $("state-note").textContent = offHere ? `Off in ${nameOf(here)}` : STATE_NOTES[on ? page : "off"];
+  const card = on && !offHere ? CARDS[page === "unavailable" && reloaded ? "stillUnavailable" : page] : undefined;
   $("card").hidden = card === undefined;
   if (card !== undefined) {
+    const names = siteSwitches.filter(isSiteOn).map(nameOf);
     $("card-title").textContent = card.title;
-    $("card-text").textContent = card.text;
+    $("card-text").textContent = typeof card.text !== "function" ? card.text : names.length > 0 ? card.text(LIST.format(names)) : ALL_OFF;
     $("card-sign").toggleAttribute("hidden", !card.warning);
-    for (const link of document.querySelectorAll(".site")) link.toggleAttribute("hidden", Boolean(card.warning));
+    for (const link of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll("[data-opens]"))) {
+      const site = siteSwitches.find((one) => one.dataset.site === link.dataset.opens);
+      link.toggleAttribute("hidden", Boolean(card.warning) || !isSiteOn(site));
+    }
     $("card-report").hidden = !card.warning;
   }
   renderPlace();
@@ -170,7 +194,7 @@ function renderPlace() {
   const saved = place === "saved";
   // With a place saved it can be returned to also where the replies are not
   // recognised at the moment; without one there has to be a reply to save.
-  const usable = preferences.enabled && !(first && untouched) && (saved || (place === "none" && page === "ready"));
+  const usable = preferences.enabled && !(here !== null && !isSiteOn(here)) && !(first && untouched) && (saved || (place === "none" && page === "ready"));
   $("place").hidden = !usable;
   $("end").hidden = usable || !preferences.enabled;
   $("sample-place").hidden = !(usable && saved);
@@ -183,6 +207,28 @@ function renderPlace() {
   say($("place-note"), said?.text ?? "", said?.warning ?? false);
   // The count is of what the browser has stored, never of what was asked for.
   $("place-total").textContent = total === null ? "" : total === 0 ? "none" : total === 1 ? "1 conversation" : `${total} conversations`;
+}
+
+// Turn Readela on or off for one site. Off is stored like any other choice,
+// and an open page follows it at once. For the site that is asked for, access
+// is given back as well. The browser asks the reader only in answer to a
+// press, so that request comes first; some browsers close the popup to ask,
+// and what the reader answered is then read when it is opened again.
+async function switchSite(input) {
+  const { site } = input.dataset;
+  const on = input.checked;
+  const access = site !== OPTIONAL_SITE ? null : on ? requestAccess() : dropAccess();
+  said = null;
+  say($("site-note"), "");
+  await update({ off: on ? preferences.off.filter((id) => id !== site) : [...preferences.off, site] });
+  if (access !== null) {
+    await access;
+    allowed = await hasAccess();
+    if (on) say($("site-note"), allowed ? SITE_NOTES.allowed : SITE_NOTES.refused);
+    render();
+  }
+  // The page applies the stored change a moment later.
+  setTimeout(() => lookAtPage(), 150);
 }
 
 // The keys the browser holds for the three commands. The browser assigns and
@@ -225,6 +271,7 @@ async function update(change) {
 const PLACES = ["none", "saved"];
 
 function take(answer) {
+  here = siteSwitches.find((site) => nameOf(site) === answer.site) ?? null;
   place = PLACES.includes(answer.status) ? answer.status : "unavailable";
   if (answer.status === "unavailable") page = "unavailable";
   else if (typeof answer.page === "string") page = answer.page in STATE_NOTES ? answer.page : "ready";
@@ -238,6 +285,13 @@ async function lookAtPage(until = Date.now() + LOADING_MS) {
   for (;;) {
     const answer = await ask("status");
     if (mine !== round) return;
+    // A page of a site that is switched off has nothing to wait for.
+    const site = siteSwitches.find((one) => nameOf(one) === answer.site);
+    if (site !== undefined && !isSiteOn(site)) {
+      take(answer);
+      renderPage();
+      return;
+    }
     const waiting = answer.page === "waiting" || (page === "reloading" && answer.status === "unavailable");
     if (!waiting || Date.now() >= until) {
       take(answer.page === "waiting" ? { ...answer, page: "unread" } : answer);
@@ -300,6 +354,7 @@ enabled.addEventListener("change", async () => {
   // The page applies the stored change a moment later.
   setTimeout(() => lookAtPage(), 150);
 });
+for (const site of siteSwitches) site.addEventListener("change", () => switchSite(site));
 for (const button of lookButtons()) {
   button.addEventListener("click", () => {
     // A look that replaces a mix of the reader's own can be undone.
@@ -346,9 +401,10 @@ $("version").textContent = version;
 $("version-line").hidden = version === "";
 renderShortcut();
 
-Promise.all([loadPreferences(), hasPreferences()]).then(([stored, chosen]) => {
+Promise.all([loadPreferences(), hasPreferences(), hasAccess()]).then(([stored, chosen, access]) => {
   preferences = stored;
   first = !chosen;
+  allowed = access;
   render();
   lookAtPage();
   // The stored places, now and whenever they change, here or in another tab.

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "recordKind": "full-preflight",
+  "recordPath": "docs/project-preflight/ent-440-readela-gemini.json",
+  "recordDate": "2026-12-27",
+  "protocol": {
+    "version": "v1",
+    "revision": "v1.28",
+    "canonicalSource": "https://app.notion.com/p/3c2b7da33f5081709510eb8c464dcef9"
+  },
+  "work": {
+    "project": "Readela",
+    "workUnitId": "ENT-440",
+    "title": "Readela on Gemini: a third supported site, which the reader turns on",
+    "authorizingDecisions": ["DEC-116", "DEC-144", "DEC-160"],
+    "managerialProject": "https://app.notion.com/p/3edb7da33f508123a869fc4505e81d31",
+    "ownerAuthorization": "Owner instruction of 2026-12-27 to go on with adding Gemini and to do all the work it needs, with a separate review for defects. It is the one go-ahead for the new site, its adapter, the access it needs and the matching change of the privacy documents. It does not authorize: any other site; a change of what is stored; a store submission. The version, the tag and the release of this change keep their own Gate."
+  },
+  "baseCommit": "e5a9937160423e152288a44f55968166698600b7",
+  "parentPreflight": {
+    "record": null,
+    "reused": false,
+    "reason": "No earlier record covers access to a third site."
+  },
+  "fullPreflightTrigger": {
+    "fired": true,
+    "triggers": [
+      "the work changes a trust boundary: the extension can be given access to one more site, and asks for the scripting permission to run its content script there"
+    ],
+    "notFired": {
+      "capabilitiesChanged": "No. The declared set stays [\"web-interface\"].",
+      "baselineIdentityChanged": "No. dev-standards v0.6.0 at f35e1025bf6cc0fcedbf7528b41a00ceaebf04d8, effective policy sha256:b671fdd9a246661e047d243a5611baecca1aaaa0baf85aa2398caee48c6da692; the verifier passed on baseCommit on 2026-12-27.",
+      "protocolChanged": "No. v1.28, the revision of the last record."
+    }
+  },
+  "design": {
+    "choice": "Access to gemini.google.com is optional (optional_host_permissions). The reader gives it in the popup or on the first page, the browser asks, and it can be taken back in the popup. The content script is registered for that site with the scripting permission; the browser runs it there only while the access is given.",
+    "reason": "A new required site makes Chrome switch the extension off for every present reader until they accept it, and Firefox does not give it to present readers at all. Optional access leaves them as they are, and a reader who does not use Gemini gives nothing.",
+    "rejected": "A static match pattern for the site, for the reason above; activeTab, which would need a press on every visit; an all-sites pattern."
+  },
+  "scope": {
+    "inScope": [
+      "This record, committed first on the working branch from baseCommit.",
+      "src/page/sites/gemini.js, the site contract where Gemini needs it, and the page integration only where a trait of the site shows a defect.",
+      "The manifest: optional_host_permissions for https://gemini.google.com/*, the scripting permission, and that site in the match list of the packaged fonts.",
+      "The background component: registering the content script for the optional site when Readela is installed or updated.",
+      "The popup and the first page: giving the access, taking it back, and what they say about supported sites.",
+      "Unit tests, a synthetic Gemini page, end-to-end checks and dated evidence.",
+      "docs/privacy-and-permissions.md, docs/privacy-policy.md, docs/product-brief.md, docs/architecture.md, docs/project-instructions.md, docs/store-listing.md and README.md where they name the sites or the permissions.",
+      "Pull requests and their merge into main."
+    ],
+    "outOfScope": [
+      "Any other site, and Gemini inside other Google products.",
+      "What is stored and its form; any network request; the looks and the reading rules.",
+      "The version number, the tag, the release and any store submission."
+    ]
+  },
+  "risk": {
+    "tier": "T2",
+    "mechanicalTriggerInputs": {
+      "trustBoundaryChange": true,
+      "publishedArtifactChange": false,
+      "destructiveOrDataLossRisk": false,
+      "rollbackCost": "low",
+      "operatedService": false
+    },
+    "targetedVerification": "The access is the trust-relevant change: nothing runs on the site before it is given and after it is taken back; nothing broader is asked for; editable fields, text and network behave as on the other sites. An independent review of the pull request precedes its merge."
+  },
+  "exceptions": [],
+  "gates": {
+    "implementation": {
+      "result": "PASS",
+      "evaluatedOn": "2026-12-27",
+      "covers": "Commits on the working branch from baseCommit within scope.inScope, their push, and a pull request against main. It does not cover the merge, a version, a tag or a release."
+    },
+    "integration": { "result": "NOT_YET_EVALUATED", "evaluatedAt": "Before the merge, after the independent review. Recorded in dated evidence." }
+  },
+  "amendments": [
+    {
+      "date": "2026-12-27",
+      "reason": "The invalidator 'Something new would have to be stored' fired: the owner asked on 2026-12-27, after the implementation Gate, for one on/off switch each for ChatGPT, Claude and Gemini in the same version.",
+      "ownerAuthorization": "The owner's own message of 2026-12-27, which also covers the matching change of the privacy documents.",
+      "addedScope": [
+        "One more field, off, in readela.preferences: the short names of the supported sites the reader switched Readela off for. No other change of what is stored; no change of readela.marks.",
+        "Three switches in the popup, and the reader doing nothing on a site that is off.",
+        "docs/privacy-policy-edge.md, which exists since ENT-441."
+      ],
+      "unchanged": "Triggers, tier, Declared Capabilities, baseline identity, exceptions and the rest of the scope.",
+      "implementationGate": "PASS, evaluated again on 2026-12-27 for the added scope. It was recorded after the first commit of the switch and before the pull request."
+    }
+  ],
+  "invalidators": [
+    "Access broader than https://gemini.google.com/* or a permission other than scripting would be needed.",
+    "Something new would have to be stored.",
+    "Declared Capabilities or Exceptions change, or the applicable baseline identity changes."
+  ]
+}

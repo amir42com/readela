@@ -6,6 +6,8 @@
 //   id            short stable name, part of a conversation's stored identity
 //   name          display name
 //   hosts         exact host names served; the manifest matches exactly these
+//   optional      optional: true for a site Readela reaches only after the
+//                 reader has allowed it (see `browser/access.js`)
 //
 //   Application shell: the site's, never read or changed, with one
 //   exception (rows):
@@ -52,17 +54,24 @@
 //                 controls; a card, a chart, a form). A `pre` element always
 //                 does. Nothing inside one is read as text, given a
 //                 direction or coloured
+//   blockColumn   optional: the site's own width of the text, where the root
+//                 of a response is as wide as the region that scrolls and
+//                 each block in it is set in a column of its own by a widest
+//                 width; elsewhere the root is the column
 //   token         optional selector of inline code the site renders without
 //                 a code, kbd or samp element. It is presented as inline
 //                 code and not counted as words of the sentence
 //   turn          optional name of the attribute by which the site identifies
 //                 a turn or message; the element carrying it holds the
 //                 response, and its value must survive a reload
+//   turnElement   optional selector of the elements on which that attribute
+//                 means a turn, where others carry it too (an id)
 //   order         optional name of the attribute that numbers a row of the
 //                 conversation, on the row or a container of it
 
 import { chatgpt } from "./chatgpt.js";
 import { claude } from "./claude.js";
+import { gemini } from "./gemini.js";
 
 /**
  * The same contract for the type check.
@@ -71,6 +80,7 @@ import { claude } from "./claude.js";
  * @property {string} id
  * @property {string} name
  * @property {readonly string[]} hosts
+ * @property {boolean} [optional]
  * @property {string} exclude
  * @property {string} [rows]
  * @property {string} [rowShown]
@@ -83,13 +93,15 @@ import { claude } from "./claude.js";
  * @property {string} [extraBlocks]
  * @property {string} prose
  * @property {string} capsule
+ * @property {string} [blockColumn]
  * @property {string} [token]
  * @property {string} [turn]
+ * @property {string} [turnElement]
  * @property {string} [order]
  */
 
 /** @type {readonly Site[]} */
-export const SITES = Object.freeze([chatgpt, claude]);
+export const SITES = Object.freeze([chatgpt, claude, gemini]);
 
 /**
  * The adapter for a host name, or null when the host is not supported.
@@ -101,7 +113,14 @@ export function siteFor(hostname) {
   return SITES.find((site) => site.hosts.includes(hostname)) ?? null;
 }
 
-/** Manifest match patterns for the supported sites. */
+const patternsOf = (sites) => sites.flatMap((site) => site.hosts.map((host) => `https://${host}/*`));
+
+/** Manifest match patterns for the sites every reader has. */
 export function matchPatterns() {
-  return SITES.flatMap((site) => site.hosts.map((host) => `https://${host}/*`));
+  return patternsOf(SITES.filter((site) => !site.optional));
+}
+
+/** Manifest match patterns for the sites a reader allows separately. */
+export function optionalPatterns() {
+  return patternsOf(SITES.filter((site) => site.optional));
 }

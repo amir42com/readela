@@ -12,21 +12,24 @@ means the same.
 | Manifest entry | Why it is needed | What it does not allow |
 | --- | --- | --- |
 | `content_scripts` matching `https://chatgpt.com/*` and `https://claude.ai/*` | Read the conversation text on the page to decide direction and to find the saved place, and add presentation attributes. Both browsers show this as access to data on these two sites. | Any other site, and any subdomain of these two. There is no all-sites pattern, no wildcard host and no `host_permissions` entry. |
+| `optional_host_permissions`: `https://gemini.google.com/*` | The same as above, on Gemini, and only after the reader switches Gemini on in the popup or on the first page and says yes to the browser's own question. | Nothing is granted at installation or by an update, and no one is asked before they choose Gemini. Switching Gemini off in the popup gives the access back (`permissions.remove`); the browser's own settings can withdraw it as well, and Readela then switches itself off for the site, so a page that is still open is let go. |
+| `scripting` | Register the content script for Gemini with the browser (`scripting.registerContentScripts`). The manifest can only name sites whose access is given at installation. | It gives access to no site by itself: the browser runs a registered script only where access has been given. It causes no warning at installation or on an update. Only `registerContentScripts`, `updateContentScripts` and `getRegisteredContentScripts` are used, with the packaged files the manifest itself names; no code is put into a page by hand. |
 | `storage` | Remember the reader's preferences and saved places in the browser's local extension storage. | Synchronisation to an account (`storage.sync` is not used). |
 
-Nothing else is requested: no `tabs`, `activeTab`, `scripting`, `webRequest`,
-clipboard, microphone, notifications, context menus, alarms or native
+Nothing else is requested: no `tabs`, `activeTab`, `webRequest`, clipboard, microphone, notifications, context menus, alarms or native
 messaging.
 
 The match patterns are exactly the hosts of the site adapters in
-`src/page/sites/`; a test fails if the manifest and the adapters disagree or if
-anything broader is requested.
+`src/page/sites/`, the optional one included; a test fails if the manifest and
+the adapters disagree or if anything broader is requested. A site added later is
+optional too, so an update never asks the reader for more than they gave.
 
 Firefox builds declare `data_collection_permissions: { "required": ["none"] }`.
 The same Firefox package also declares Firefox for Android
 (`browser_specific_settings.gecko_android`, from version 142). It asks for
-exactly the same permissions there; Firefox for Android grants them at
-installation, without a separate prompt for each site.
+exactly the same permissions there; Firefox for Android grants the two sites of
+the content script at installation, without a separate prompt for each site.
+Gemini is asked for separately there too.
 
 Microsoft Edge takes the Chrome package as it is, so everything said here of
 Chrome holds there.
@@ -36,8 +39,8 @@ Chrome holds there.
 | Manifest entry | Why it is needed | Effect and limit |
 | --- | --- | --- |
 | `commands`: `bookmark`, `bookmark-return` and `bookmark-remove`, each with a description and no `suggested_key` | Three commands the reader may give a key in the browser's own shortcut settings: save or update the bookmark, return to it, remove it. | They are not a permission and cause no install prompt. None has a key unless the reader assigns one; the browser stores the keys, refuses what it does not allow and delivers the commands. Readela ships no default key, records no key and listens for none in the page. A test fails if a key is suggested or another command appears. Firefox for Android offers no commands; there the background component listens only for requests to change the stored bookmarks, and the popup hides what it says about shortcuts. |
-| `background`: one file, `background.js` (a service worker in Chrome, a script that is not kept running in Firefox) | A command is delivered to an extension's background, not to a page; the file passes it on to the page in the active tab. And the browser's storage has no transaction, so the bookmarks are written in one place only: a page asks this file for a change, and it makes the changes one after another. | It listens for the commands and for requests to change the stored bookmarks, from this extension only. It passes a command on as the request the popup's button of that name makes. It makes a change against what is stored at that moment and answers once the browser has stored it. Once, when the extension is installed and never after an update, it opens one page of the extension's own (`welcome/welcome.html`) in a tab, with `tabs.create`, which needs no permission. It keeps nothing between two changes but their order, sets no timer, makes no request and uses no permission beyond `storage`; the browser starts it for a command, a request or the installation and lets it go. What it writes is the same object, in the same form, that the page wrote before: fingerprints and positions, never text. It reaches a tab only through the message described below, which a page answers only if it runs this extension's content script. A test fails if it gains a timer, a network call, a use of storage of its own or anything kept between changes. |
-| `web_accessible_resources`: `fonts/Vazirmatn-NL-wght.woff2`, `fonts/InterVariable.woff2` and `fonts/InterVariable-Italic.woff2`, for `https://chatgpt.com/*` and `https://claude.ai/*` | A page can use a font from the extension only if the file is web-accessible. These are the packaged fonts of Readela Sans. | It is not a permission and causes no install prompt. Those two sites, and no other, can request these three files; like the presentation attributes, that lets them notice that Readela is installed. The files are public fonts and reveal nothing about the reader. A test fails if any other resource or host is listed. |
+| `background`: one file, `background.js` (a service worker in Chrome, a script that is not kept running in Firefox) | A command is delivered to an extension's background, not to a page; the file passes it on to the page in the active tab. And the browser's storage has no transaction, so the bookmarks are written in one place only: a page asks this file for a change, and it makes the changes one after another. | It listens for the commands and for requests to change the stored bookmarks, from this extension only. It passes a command on as the request the popup's button of that name makes. It makes a change against what is stored at that moment and answers once the browser has stored it. Once, when the extension is installed and never after an update, it opens one page of the extension's own (`welcome/welcome.html`) in a tab, with `tabs.create`, which needs no permission. At an installation, an update of Readela, an update of the browser and when access is given it registers the content script for Gemini, which the browser then runs only while the reader has given access. When that access is taken back it adds Gemini to the sites Readela is switched off for, the one thing it writes besides the bookmarks. It keeps nothing between two changes but their order, sets no timer, makes no request and uses no permission beyond `storage` and `scripting`; the browser starts it for a command, a request or the installation and lets it go. What it writes is the same object, in the same form, that the page wrote before: fingerprints and positions, never text. It reaches a tab only through the message described below, which a page answers only if it runs this extension's content script. A test fails if it gains a timer, a network call, a use of storage of its own or anything kept between changes. |
+| `web_accessible_resources`: `fonts/Vazirmatn-NL-wght.woff2`, `fonts/InterVariable.woff2` and `fonts/InterVariable-Italic.woff2`, for `https://chatgpt.com/*`, `https://claude.ai/*` and `https://gemini.google.com/*` | A page can use a font from the extension only if the file is web-accessible. These are the packaged fonts of Readela Sans. | It is not a permission and causes no install prompt. Those three sites, and no other, can request these three files, Gemini also where the reader has not switched it on; like the presentation attributes, that lets them notice that Readela is installed. The files are public fonts and reveal nothing about the reader. A test fails if any other resource or host is listed. |
 
 ## Messages between the extension's own pages and a page
 
@@ -57,7 +60,10 @@ supported site, and is given when it is true: a place is reported as saved
 once the browser has stored it, and as reached once it is seen in view. The
 answer to the first question also carries one word for what Readela finds to
 read on the page: replies, a page that is no conversation, a page still
-loading, only some text, or nothing. It holds none of the text. The popup has
+loading, only some text, or nothing. It holds none of the text. The popup and
+the first page ask the browser whether access to Gemini is given
+(`permissions.contains`) and, when the reader presses Gemini there, ask it to
+give it (`permissions.request`); both need no permission of their own. The popup has
 one button that reloads the active tab, with `tabs.reload`, which needs no
 permission; a page opened before the installation runs Readela only after
 that. It reloads only when the reader presses it. The
@@ -71,7 +77,7 @@ the popup from the extension's own storage, not from a page.
   read to count words by script and to fingerprint reading blocks, and the
   conversation's address path and the identifiers the site writes on its turn
   elements, read to recognise the conversation and the response a place is in.
-  On Claude only message content is read; on ChatGPT, paragraph-like text in
+  On Claude and Gemini only message content is read; on ChatGPT, paragraph-like text in
   the conversation shown. A conversation the site keeps in the document but
   hidden is not read. While every reading aspect is Original and no place is
   saved, the conversation is not read.
@@ -85,9 +91,11 @@ the popup from the extension's own storage, not from a page.
   key, and the popup has no field that takes one. A search for a place stops
   when the reader presses any key, without looking at which.
 - **Stored, preferences:** one object under the key `readela.preferences`:
-  on/off, direction mode, reading theme, font, size, spacing, text width and a
+  on/off, the sites Readela is switched off for (short names such as `claude`),
+  direction mode, reading theme, font, size, spacing, text width and a
   format version. A look is stored as the settings it stands for. Unknown
-  fields are dropped before saving. The same object serves both sites.
+  fields are dropped before saving. The same object serves every
+  site.
 - **Stored, saved places:** one object under the key `readela.marks` with a
   format version (2), written when the reader bookmarks, updates or removes,
   and in the one case described below: at most 1000 places, one per
@@ -137,7 +145,7 @@ the popup from the extension's own storage, not from a page.
    `sendBeacon`, `EventSource`), and no address other than the match patterns
    and those of ordinary links: the publisher's address `https://amir42.com`
    (also the homepage in the manifest metadata), the project's public issue
-   page `https://github.com/amir42com/readela/issues`, and the two supported
+   page `https://github.com/amir42com/readela/issues`, and the supported
    sites. The links are in the popup and on the page that opens after the
    installation. Nothing is requested until the reader follows one, and a link
    carries nothing about the reader or the page.
@@ -149,7 +157,7 @@ the popup from the extension's own storage, not from a page.
    `--readela-*` custom properties (on a mirrored list or quotation, on a
    rounded unit that keeps the site's presentation under a reading theme, and
    on the root element while a reading theme or Readela Sans is on or the text
-   is set wide or full).
+   is set wide or full; on Gemini, while a text size or width is chosen).
 4. Text nodes and page-owned attributes are never written. The site's own
    theme setting and preferences are never changed.
 5. Editable fields (the composer, text areas, inputs and anything
@@ -171,8 +179,8 @@ the popup from the extension's own storage, not from a page.
    asks for a policy that speaks of its own browser, so there are two, and a
    unit test holds the second to the sites and permissions of the manifest.
 9. Readela does work in a page only while it has something to keep current.
-   Off, and with every aspect Original and nothing bookmarked, it observes
-   nothing and runs no timer. Otherwise it observes changes to the document
+   Off, or switched off for the site, and with every aspect Original and
+   nothing bookmarked, it observes nothing and runs no timer. Otherwise it observes changes to the document
    and hears a change of address from the browser; only where the browser
    does not report one (Firefox before version 147) does it compare the
    address with the one last seen once a second, while the page is in view.
@@ -212,7 +220,7 @@ the popup from the extension's own storage, not from a page.
 - **Source review:** a search of `src/` for the APIs in controls 1–3; the
   result is recorded in the dated evidence under `docs/evidence/`.
 - **Contract tests:** `test/page/sites.test.mjs` checks the manifest against
-  the site adapters, the permissions, the three commands without a key, the one
+  the site adapters, the permissions, the optional site, the three commands without a key, the one
   background file and what it may contain, that the page code names no key
   and creates no element,
   the web-accessible resources (the packaged fonts and nothing else), the
@@ -224,6 +232,10 @@ the popup from the extension's own storage, not from a page.
   site's; `test/core/marker.test.mjs` checks that a place holds fingerprints
   and small numbers only, that anything else is dropped, the matching rules,
   and that nothing is dropped at the limit;
+  `test/browser/background.test.mjs` checks that the optional site is
+  registered at an installation, an update and when access is given, with the
+  files of the manifest and no other, and that access taken back switches the
+  site off and changes no other setting;
   `test/browser/storage.test.mjs` checks that a failed write stores nothing
   and that one tab does not overwrite another's place;
   `test/core/theme.test.mjs` holds the palettes to their contrast ratios.
@@ -231,7 +243,10 @@ the popup from the extension's own storage, not from a page.
   for each site with no external resources, refuses and records every other
   request, and asserts that none occurred and that the only files a page took
   from the extension are the fonts; that the popup requested nothing outside
-  the extension; that storage holds only the two objects above and that a
+  the extension; that Readela does nothing on Gemini until access is given, and
+  nothing after Gemini is switched off or the access is withdrawn in the browser's
+  settings; that a site switched off is left as the site
+  made it while the others go on; that storage holds only the two objects above and that a
   saved place contains no readable text, address or site identifier; that a
   hidden conversation is not read; that each command goes through the same
   path as the popup's button and that no key pressed in the page saves

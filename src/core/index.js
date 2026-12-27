@@ -26,6 +26,7 @@ export {
   BUNDLED_FONTS,
   FONT_LICENCES,
   normalizePreferences,
+  isOnFor,
   lookOf,
   changesPage,
   resolveTypography,

@@ -19,6 +19,12 @@
         <input type="checkbox" role="switch" id="enabled" aria-label="Readela" />
       </header>
 
+      <div id="sites" role="group" aria-label="Sites" hidden>
+        <label><input type="checkbox" role="switch" data-site="chatgpt" /><span>ChatGPT</span></label>
+        <label><input type="checkbox" role="switch" data-site="claude" /><span>Claude</span></label>
+        <label><input type="checkbox" role="switch" data-site="gemini" /><span>Gemini</span></label>
+        <p class="said" id="site-note" role="status"></p>
+      </div>
       <p id="off-note" hidden>The page is exactly as the site made it. Your look and your saved places are kept.</p>
 
       <section id="card" aria-labelledby="card-title" hidden>
@@ -29,8 +35,9 @@
         <p id="card-text"></p>
         <div class="ways">
           <button type="button" id="reload">Reload this tab</button>
-          <a class="site" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer">ChatGPT</a>
-          <a class="site" href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>
+          <a data-opens="chatgpt" href="https://chatgpt.com" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+          <a data-opens="claude" href="https://claude.ai" target="_blank" rel="noopener noreferrer">Claude</a>
+          <a data-opens="gemini" href="https://gemini.google.com" target="_blank" rel="noopener noreferrer">Gemini</a>
           <a id="card-report" href="https://github.com/amir42com/readela/issues" target="_blank" rel="noopener noreferrer">Report it</a>
         </div>
       </section>
@@ -131,6 +138,7 @@
       </header>
       <div id="help">
         <dl>
+          <div><dt>Sites</dt><dd>Turn Readela on or off for each site. The browser asks you before it lets Readela work on Gemini.</dd></div>
           <div><dt>Look</dt><dd>One tap sets colours, font, size and spacing. Original gives the page back.</dd></div>
           <div><dt>Direction</dt><dd>Auto reads the words in each paragraph. Code, maths and web addresses stay as they are.</dd></div>
           <div><dt>Readela Sans</dt><dd>Inter for Latin text, Vazirmatn for Persian and Arabic.</dd></div>

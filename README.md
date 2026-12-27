@@ -4,7 +4,9 @@
 multilingual text easier to read within the original page. It supports ChatGPT
 (`chatgpt.com`) and Claude (`claude.ai`), in Chrome, Microsoft Edge and Firefox, and from
 version 0.4.0 in Firefox for Android (version 142 or newer), on the mobile web
-versions of the two sites.
+versions of the two sites. From version 0.6.0 it also supports Gemini
+(`gemini.google.com`) for readers who switch it on: Readela has no access to that
+site until you do and your browser has asked you.
 
 Mixed right-to-left and left-to-right answers often come out with the wrong
 paragraph direction: a Persian sentence that starts with an English word is
@@ -74,6 +76,10 @@ extension in Persian and Arabic, for the store pages in those languages.
 - **Says what it is doing.** The popup says whether Readela is working on the
   page. Where it is not, it says why and what helps, such as reloading a
   conversation that was open before you installed it.
+- **On or off for each site** (from version 0.6.0). ChatGPT, Claude and Gemini each
+  have a small switch in the popup, beside the main one that turns Readela off
+  everywhere. Gemini starts off; switching it on makes your browser ask you
+  once, and switching it off gives the access back.
 - **Shortcuts, if you want them.** Saving, returning and removing are also
   commands of the browser's. None has a key until you give it one in your
   browser's shortcut settings, which Help in the popup opens. Readela ships no
@@ -82,7 +88,7 @@ extension in Persian and Arabic, for the store pages in those languages.
   settled page runs nothing either (in Firefox before version 147, one
   comparison a second while it is in view); see the measurements in the
   dated evidence.
-- **Remembers your choices** on this device, for both sites.
+- **Remembers your choices** on this device, for all the sites.
 
 Code blocks, inline code, mathematics and web addresses stay left-to-right and
 keep their own font. The message composer and other editable fields are never
@@ -94,6 +100,10 @@ Version 0.5.0 passed the automated checks in Chrome 159 and Firefox 162 on
 Linux, on synthetic pages. On 2026-12-23 the owner tried its build and reported
 that everything is good; that is a report, not part of the automated evidence.
 The dated evidence says exactly what ran.
+
+Gemini and the switch for each site, which come with version 0.6.0, are checked in
+[their own evidence](docs/evidence/2026-12-27-readela-gemini.md), with what has not
+been tried on the real site.
 
 Version 0.5.1 passed the same automated checks in Microsoft Edge 159 on Linux on
 2026-12-27, with the package released for Chrome. It has not been tried on a
@@ -224,9 +234,9 @@ Firefox on the phone opens with Readela installed until it is closed.
 
 ### Use
 
-Open a conversation on `chatgpt.com` or `claude.ai` and use the Readela
-toolbar button to pick a look, to change any setting under Adjust, to save your
-place or return to it, and to switch Readela off. A page for picking a look
+Open a conversation on `chatgpt.com` or `claude.ai` (for `gemini.google.com`,
+switch Gemini on in the popup first) and use the Readela toolbar button to pick a look, to change any setting under Adjust, to save your
+place or return to it, and to switch Readela off, everywhere or for one site. A page for picking a look
 opens once after install. Reload a conversation that was already open.
 
 ### Manual check on a real conversation
@@ -249,10 +259,14 @@ On each site:
    close and reopen the browser and do it again. Try it in a long
    conversation, from above and from below the place, and on a sentence that
    occurs more than once. Look for the ribbon beside the conversation in
-   the site's list, on both sites. Give the three commands a key each
+   the site's list, on each site. Give the three commands a key each
    in the browser's shortcut settings and use them without the popup.
 7. Switch Readela off: the page returns to the site's own presentation.
 8. Open another conversation: the new one is handled without a reload.
+9. Switch one site off in the popup: that site returns to its own presentation
+   and the others go on. For Gemini, switching off and on again makes the
+   browser ask again or, where it remembers your answer, gives the access back
+   at once.
 
 ## Privacy and permissions
 
@@ -264,13 +278,15 @@ few small numbers, never your text, a title or the address of the
 conversation. That is matching information kept on your device, not
 encryption.
 
-This is about Readela. ChatGPT and Claude send and receive your conversations
+This is about Readela. ChatGPT, Claude and Gemini send and receive your conversations
 on their own servers, under their own privacy policies, whether Readela is
 installed or not; Readela takes no part in that and does not change it.
 
 | Permission | Reason |
 | --- | --- |
 | Access to `chatgpt.com` and `claude.ai` | Read the conversation text to decide direction, find your place and mark blocks for presentation. |
+| Access to `gemini.google.com`, optional | The same, on Gemini, only after you switch it on and your browser has asked you. Never given at installation or by an update. |
+| `scripting` | Start Readela on Gemini after you allowed it. It gives access to no site by itself and causes no warning. |
 | `storage` | Remember preferences and saved places locally. |
 
 Readela also declares three commands to the browser (save your place,
@@ -278,11 +294,11 @@ return to it, remove it), none of which has a keyboard shortcut unless you
 assign one, and a background component of one small file that passes a
 command to the page and writes your saved places to the browser's storage, one
 change at a time, so that two tabs cannot overwrite one another. It also opens
-one page of the extension's own, once, after you install it. Neither is
-a permission.
+one page of the extension's own, once, after you install it, and tells the
+browser which files to run on Gemini once you have allowed that.
 
 Three font files, Inter (upright and italic) and Vazirmatn, are packaged with
-the extension and made available to those two sites so their pages can display
+the extension and made available to those three sites so their pages can display
 them. Both fonts are distributed under the SIL Open Font License 1.1; the
 licences are in every package next to the fonts, and
 [src/fonts/README.md](src/fonts/README.md) records their sources, versions
@@ -295,13 +311,15 @@ controls and how they are verified:
 
 ## Limitations
 
-- Only `chatgpt.com` and `claude.ai` are supported. Safari is a planned future
+- Only `chatgpt.com`, `claude.ai` and, once you switch it on, `gemini.google.com`
+  are supported. Safari is a planned future
   platform and is not supported.
 - The automatic decision is a word-share rule. A paragraph split almost evenly
   between scripts can be judged differently from how you read it; use the
   override.
 - RTL and LTR apply to all prose in the conversation, not to a single
-  message, and preferences are shared by both sites.
+  message, and preferences are shared by all the sites; only on or off is set
+  for each site.
 - Paper and Night colour the text of responses, where Readela recognises it.
   Your own messages, the composer and the site's controls keep the site's
   colours, and so does a response in a layout Readela does not recognise. A
@@ -346,6 +364,9 @@ controls and how they are verified:
   popup, not in the page.
 - On Claude, only message content is handled. Right-to-left text there keeps
   the side padding the site gives every text block.
+- On Gemini, only the messages and replies of the conversation are handled. A
+  document in the panel beside it (Canvas) stays the site's, and the page of a
+  shared conversation was not checked.
 - On ChatGPT, direction and typography are applied to a reader's own message
   when the site renders it as paragraphs or in the layout the adapter knows;
   other layouts are not.

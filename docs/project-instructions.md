@@ -27,8 +27,8 @@ owns technical reality only.
 Readela is a small, inspectable browser extension for reading long and
 multilingual text in the original page: paragraph direction, warm colours, a
 packaged script-aware font, size and spacing, and a bookmark where the reader
-stopped. It runs on `chatgpt.com` and `claude.ai` in Chrome, Firefox and
-Microsoft Edge.
+stopped. It runs on `chatgpt.com` and `claude.ai`, and on `gemini.google.com` where
+the reader allows it, in Chrome, Firefox and Microsoft Edge.
 
 - The project covers code, tests, packaging, release evidence, the store
   listing, privacy documents and later platforms.
@@ -67,8 +67,10 @@ Microsoft Edge.
 - Local processing only: no backend, no sending conversation content, no
   analytics, no remote code or fonts. Storage holds only preferences and
   bookmarks; a bookmark never holds text, a title or the conversation address.
-- Permissions: host access to the two sites and `storage` only. A new
-  permission, host, site adapter or platform updates
+- Permissions: host access to `chatgpt.com` and `claude.ai`, optional host access
+  to `gemini.google.com`, `scripting` (to run there once allowed) and `storage`
+  only. A site added later is optional too: a required one disables Readela for
+  its readers until they accept. A new permission, host, site adapter or platform updates
   `docs/privacy-and-permissions.md`, `docs/privacy-policy.md` and
   `docs/privacy-policy-edge.md` in the same change.
 - Readela Sans is Inter (Latin) and Vazirmatn (Persian, Arabic), packaged
@@ -147,7 +149,7 @@ Microsoft Edge.
   performance runs use that environment's browser: record the browser and
   version, and never present them as the owner's real-browser check.
 - The owner's Windows computer: real Chrome and Firefox checks on signed-in
-  ChatGPT and Claude, store package reproduction, and anything that needs the
+  ChatGPT, Claude and Gemini, store package reproduction, and anything that needs the
   owner's browsers.
 - Store accounts are the owner's: prepare packages, listing text, screenshots
   and privacy answers; the owner submits and reports the result (a report, not
