@@ -12,8 +12,13 @@
 // The room is one custom property on the root element. A root whose place is
 // not the conversation's column (text inside a card, say) is noted and keeps
 // the site's width.
+//
+// On a site where the root already spans the region and each block in it is
+// set in a column of its own (the adapter's `blockColumn`), nothing is
+// measured: the blocks are set wider or narrower where they stand, and the
+// one custom property is the site's own width of them.
 
-import { MARK, ROOM_PROPERTY } from "./style.js";
+import { COLUMN_PROPERTY, MARK, ROOM_PROPERTY } from "./style.js";
 
 // Kept free at each side of the text: a site sets a table up to 40 pixels
 // wider than its text on each side, and that has to fit as well.
@@ -24,7 +29,7 @@ const SAME = 2;
 
 /** @param {import("./page.js").Page} page */
 export function createColumn(page) {
-  const { document, view, root, state, isRendered, setMark, removeProperties } = page;
+  const { document, view, root, site, state, isRendered, setMark, removeProperties } = page;
 
   let fresh = false; // a root was marked that is not measured yet
   /** @type {ResizeObserver | null} */
@@ -37,7 +42,10 @@ export function createColumn(page) {
   // away. Nothing is measured: a response that arrives is laid out with the
   // room already known.
   function setColumn(element, ours) {
-    if (!ours || state.preferences.width === "page") {
+    if (ours && site.blockColumn) {
+      if (root.style.getPropertyValue(COLUMN_PROPERTY) === "") root.style.setProperty(COLUMN_PROPERTY, site.blockColumn);
+      setMark(element, MARK.column, "blocks");
+    } else if (!ours || state.preferences.width === "page") {
       setMark(element, MARK.column, null);
     } else if (!element.hasAttribute(MARK.column)) {
       setMark(element, MARK.column, "");
@@ -75,6 +83,7 @@ export function createColumn(page) {
   // anything is written.
   function measureColumn(scope) {
     fresh = false;
+    if (site.blockColumn) return;
     if (!widening()) {
       forget();
       return;
@@ -117,7 +126,7 @@ export function createColumn(page) {
     watcher = null;
     watched = [];
     fresh = false;
-    removeProperties(root, [ROOM_PROPERTY]);
+    removeProperties(root, [ROOM_PROPERTY, COLUMN_PROPERTY]);
   }
 
   return { setColumn, measureColumn, examineColumn, forget };

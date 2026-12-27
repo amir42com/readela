@@ -1,4 +1,5 @@
-// Background component. It does two things for the bookmark, and one once:
+// Background component. It does two things for the bookmark, and two at an
+// installation:
 //
 // - it hears the commands the browser manages for Readela (save or update the
 //   bookmark, return to it, remove it) and passes each to the page in the tab
@@ -10,13 +11,16 @@
 //   tabs that save at the same moment therefore cannot lose one another's
 //   bookmark;
 // - when Readela is installed, and only then, it opens the page that lets the
-//   reader pick a look. Never after an update.
+//   reader pick a look. Never after an update;
+// - when Readela is installed or updated it registers its content script for
+//   the sites a reader allows separately. The browser runs it there only once
+//   the reader has.
 //
 // It keeps nothing between two changes but their order, sets no timer, makes
-// no request and asks for no permission beyond the storage the extension
-// already has. The browser starts it when a command or a request arrives and
+// no request and asks the reader for nothing. The browser starts it when a command or a request arrives and
 // lets it go afterwards; one that starts again starts from what is stored.
 
+import { registerOptionalSites } from "../browser/access.js";
 import { api } from "../browser/api.js";
 import { answerMarkChanges, askTab } from "../browser/messages.js";
 import { COMMANDS } from "../browser/shortcut.js";
@@ -52,12 +56,14 @@ api.commands?.onCommand?.addListener(onCommand);
 answerMarkChanges(createMarkWriter());
 
 /**
- * Open the page for a new reader, once: not after an update of Readela or of
- * the browser.
+ * Register the content script for the optional sites: the browser forgets it
+ * with every update. And open the page for a new reader, once: not after an
+ * update of Readela or of the browser.
  *
  * @param {{ reason: string }} details
  */
 export async function onInstalled({ reason }) {
+  registerOptionalSites().catch(() => {}); // the other sites do not depend on it
   if (reason !== "install") return;
   try {
     await api.tabs.create({ url: api.runtime.getURL("welcome/welcome.html") });

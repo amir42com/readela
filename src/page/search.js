@@ -44,7 +44,7 @@ const TAKEOVER = ["wheel", "touchstart", "pointerdown", "keydown"];
  * @param {ReturnType<typeof import("./places.js").createPlaces>} place
  */
 export function createSearch(page, place) {
-  const { document, site, view, root, state } = page;
+  const { document, site, view, root, turns, state } = page;
   const { isRendered, pause, scopeElement, conversation } = page;
   const { scrollerElement, scrolling, readingArea, responses, beginsIn, locate, flash } = place;
 
@@ -142,8 +142,8 @@ export function createSearch(page, place) {
     const reach = (direction) => {
       const edges = frame();
       // Rows where the site numbers them, turns where it marks them, else the responses.
-      const part = site.order ?? site.turn;
-      const boxes = (part ? [...scopeElement().querySelectorAll(`[${part}]`)] : responses().map((response) => response.holder))
+      const part = site.order ? `[${site.order}]` : turns;
+      const boxes = (part ? [...scopeElement().querySelectorAll(part)] : responses().map((response) => response.holder))
         .filter(isRendered)
         .map((element) => element.getBoundingClientRect())
         .sort((first, second) => first.top - second.top);

@@ -26,6 +26,7 @@ import {
   indexMarks,
   locatePlace,
   normalizeMarks,
+  isOnFor,
   normalizePreferences,
   samePlace,
 } from "../core/index.js";
@@ -116,13 +117,11 @@ export function createReader({
   function clearBlocks() {
     forgetMirrors();
     const place = shown();
-    const quality = place?.element.getAttribute(MARK.place) ?? null;
-    const flashing = place?.element.hasAttribute(MARK.flash) ?? false;
+    const kept = [MARK.place, MARK.flash, MARK.gutter].map((name) => [name, place?.element.getAttribute(name) ?? null]);
     for (const element of document.querySelectorAll(anyMark)) clearMarks(element);
     removeProperties(root, Object.values(SITE_PROPERTIES));
     column.forget();
-    if (quality !== null) place.element.setAttribute(MARK.place, quality);
-    if (flashing) place.element.setAttribute(MARK.flash, "");
+    for (const [name, value] of kept) if (value !== null) place.element.setAttribute(name, value);
   }
 
   // ---------------------------------------------------------------------------
@@ -581,7 +580,7 @@ export function createReader({
    */
   function apply(next) {
     const normalized = normalizePreferences(next);
-    if (!normalized.enabled) {
+    if (!isOnFor(normalized, site.id)) {
       stop();
       return;
     }

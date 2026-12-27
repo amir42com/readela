@@ -39,6 +39,8 @@ export function createPage({ document, site }) {
   // What a response or a message of the reader's own is recognised by when it
   // arrives whole.
   const whole = [site.prose, site.user].filter(Boolean).join(", ") || null;
+  // The elements by which the site identifies turns.
+  const turns = site.turn ? `${site.turnElement ?? ""}[${site.turn}]` : null;
 
   // What more than one part reads. Each value is written in one place: the
   // preferences and the time of a change by the reader, the stored places by
@@ -112,6 +114,7 @@ export function createPage({ document, site }) {
     protectedText,
     anyMark,
     whole,
+    turns,
     state,
     isRendered,
     pause,

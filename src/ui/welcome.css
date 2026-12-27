@@ -78,7 +78,7 @@ footer,
   gap: 10px;
 }
 
-.ways a {
+.ways :is(a, button) {
   display: inline-flex;
   align-items: center;
   height: 48px;

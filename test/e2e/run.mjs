@@ -3049,7 +3049,7 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
           note: document.querySelector("#state-note").textContent,
           warning: shown("#card-sign"),
           reload: shown("#reload"),
-          sites: shown(".site"),
+          sites: shown("[data-opens]"),
           report: shown("#card-report"),
           place: shown("#place"),
         };

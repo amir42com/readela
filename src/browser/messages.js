@@ -52,7 +52,7 @@ async function targetTab() {
  *
  * @param {number | null} tab the tab's identifier
  * @param {"status" | "set" | "go" | "clear" | "quick"} request
- * @returns {Promise<{ status: string, page?: string }>} `unavailable` when the tab is not a
+ * @returns {Promise<{ status: string, site?: string, page?: string }>} `unavailable` when the tab is not a
  *   supported page or cannot be reached
  */
 export async function askTab(tab, request) {
@@ -107,7 +107,7 @@ export async function askWriter(request) {
  * Ask the page in the popup's target tab about its saved place.
  *
  * @param {"status" | "set" | "go" | "clear"} request
- * @returns {Promise<{ status: string, page?: string }>}
+ * @returns {Promise<{ status: string, site?: string, page?: string }>}
  */
 export async function askPage(request) {
   try {

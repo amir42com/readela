@@ -25,7 +25,7 @@ const LINE = 24;
  * @param {ReturnType<typeof import("./surface.js").createSurface>} surface
  */
 export function createPlaces(page, surface) {
-  const { document, site, view, root, markable, kept, state } = page;
+  const { document, site, view, root, markable, kept, turns, state } = page;
   const { isRendered, scopeElement, setMark, conversation } = page;
   const { isReadingText, ownsProse, partsOf } = surface;
 
@@ -141,7 +141,7 @@ export function createPlaces(page, surface) {
   // The key of the turn that holds a root of response text, where the site
   // identifies turns.
   function turnOf(prose, scope) {
-    const turn = site.turn ? prose.closest(`[${site.turn}]`) : null;
+    const turn = turns ? prose.closest(turns) : null;
     if (turn === null || !scope.contains(turn)) return { holder: prose, key: null };
     const value = turn.getAttribute(site.turn);
     let known = turnKeys.get(turn);
@@ -203,12 +203,15 @@ export function createPlaces(page, surface) {
     if (place === null) return;
     setMark(place.element, MARK.place, null);
     setMark(place.element, MARK.flash, null);
+    setMark(place.element, MARK.gutter, null);
     place = null;
   }
 
   function showPlace(element, quality, key) {
     if (place !== null && place.element !== element) hidePlace();
     setMark(element, MARK.place, quality);
+    // A block with a column of its own can reach the edge of the region.
+    if (site.blockColumn) setMark(element, MARK.gutter, element.parentElement?.matches(site.prose) ? "" : null);
     place = { key, element, quality };
   }
 

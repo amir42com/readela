@@ -33,7 +33,16 @@ export const DEFAULT_PREFERENCES = Object.freeze({
   size: "page",
   spacing: "page",
   width: "page",
+  off: Object.freeze([]),
 });
+
+// What names a site, and how many of them are kept: more than there are.
+const SITE_ID = /^[a-z]{2,20}$/;
+const SITES_KEPT = 20;
+
+// The sites Readela is off on, each once and in one order, whatever is stored.
+const sitesOff = (value) =>
+  Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === "string" && SITE_ID.test(id)))].sort().slice(0, SITES_KEPT) : [];
 
 /**
  * The looks: each sets every aspect of a page's looks at once, in one tap. A
@@ -57,10 +66,11 @@ const pick = (value, choices, fallback) => (choices.includes(value) ? value : fa
  * This is also the migration from version 1: its fields are read one by one,
  * so every choice that still exists is kept, the removed serif font falls back
  * to the page's own font, and the new theme starts unchanged. A choice added
- * within a version, the text width, starts unchanged in the same way.
+ * within a version (the text width, the sites Readela is off on) starts
+ * unchanged in the same way.
  *
  * @param {any} raw
- * @returns {{ version: number, enabled: boolean, direction: string, theme: string, font: string, size: string, spacing: string, width: string }}
+ * @returns {{ version: number, enabled: boolean, direction: string, theme: string, font: string, size: string, spacing: string, width: string, off: string[] }}
  */
 export function normalizePreferences(raw) {
   const source = raw !== null && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
@@ -73,7 +83,19 @@ export function normalizePreferences(raw) {
     size: pick(source.size, SIZE_CHOICES, DEFAULT_PREFERENCES.size),
     spacing: pick(EARLIER_SPACING[source.spacing] ?? source.spacing, SPACING_CHOICES, DEFAULT_PREFERENCES.spacing),
     width: pick(source.width, WIDTH_CHOICES, DEFAULT_PREFERENCES.width),
+    off: sitesOff(source.off),
   };
+}
+
+/**
+ * Whether Readela is on for a site, named by its adapter's id: on at all, and
+ * not switched off for that one.
+ *
+ * @param {ReturnType<typeof normalizePreferences>} preferences
+ * @param {string} site
+ */
+export function isOnFor({ enabled, off }, site) {
+  return enabled && !off.includes(site);
 }
 
 /**

@@ -30,6 +30,7 @@ export const MARK = Object.freeze({
   saved: "data-readela-saved",
   place: "data-readela-mark",
   flash: "data-readela-flash",
+  gutter: "data-readela-gutter",
   font: "data-readela-font",
   size: "data-readela-size",
   spacing: "data-readela-spacing",
@@ -50,6 +51,7 @@ export const ELEMENT_MARKS = Object.freeze([
   MARK.token,
   MARK.place,
   MARK.flash,
+  MARK.gutter,
 ]);
 /** Marks on the root element, keyed by the preference each one carries. */
 export const ROOT_MARKS = Object.freeze({
@@ -87,6 +89,15 @@ export const SITE_PROPERTIES = Object.freeze({
  * the site's column: the room there is for it, as measured.
  */
 export const ROOM_PROPERTY = "--readela-room";
+
+/**
+ * Custom property set on the root element where each block of a response is
+ * set in a column of its own: the site's own width of such a block.
+ */
+export const COLUMN_PROPERTY = "--readela-column";
+
+// On such a block, how much larger than the site's its text is set.
+const SCALE_PROPERTY = "--readela-scale";
 
 /**
  * Custom property set on a part of a response that keeps the site's
@@ -284,9 +295,41 @@ const WIDTHS = Object.freeze({
   full: `max(100%, var(${ROOM_PROPERTY}, 0px))`,
 });
 
+// The same where the root is as wide as the region that scrolls and each
+// block in it has a width of its own. The blocks that hold the text, a line
+// between them and a code block follow the width; a table, which the site
+// lets grow beyond the text, stays as it is. A larger text size enlarges a
+// block's lengths with its text, so each is divided by the scale of the block
+// it is on: the column stays the width it is.
+const BLOCKS = `[${MARK.column}="blocks"]`;
+const ownLength = (length) => `calc(${length} / var(${SCALE_PROPERTY}, 1))`;
+const BLOCK_COLUMN = ownLength(`var(${COLUMN_PROPERTY})`);
+const ROOM_BESIDE = ownLength("5.5rem");
+const BLOCK_WIDTHS = Object.freeze({
+  narrow: ownLength("36rem"),
+  wide: `max(${BLOCK_COLUMN}, min(100% - ${ROOM_BESIDE}, ${ownLength("60rem")}))`,
+  full: `max(${BLOCK_COLUMN}, 100% - ${ROOM_BESIDE})`,
+});
+
+function blockWidthRules() {
+  const text = `[${MARK.top}]:not(table)`;
+  return [
+    ...SIZE_CHOICES.filter((size) => size !== "page").map(
+      (size) =>
+        `html[${MARK.size}="${size}"] ${BLOCKS} > ${text} { ${SCALE_PROPERTY}: ${resolveTypography({ size }).scale}; max-inline-size: ${BLOCK_COLUMN} !important; }`,
+    ),
+    ...Object.entries(BLOCK_WIDTHS).map(
+      ([width, size]) => `html[${MARK.width}="${width}"] ${BLOCKS} > :is(${text}, hr, :has(pre)) { max-inline-size: ${size} !important; }`,
+    ),
+    // In a narrow region such a block reaches its edge and has the free space
+    // inside: the ribbon of a saved place stands in it.
+    `@container (max-width: 756px) { [${MARK.gutter}][${MARK.place}]:not(li, td, th)::before { inset-inline-start: 0.375rem !important; } }`,
+  ];
+}
+
 function widthRules() {
   return WIDTH_CHOICES.filter((width) => width !== "page").map((width) => {
-    const column = width === "narrow" ? `[${MARK.column}]` : `[${MARK.column}=""]`;
+    const column = width === "narrow" ? `[${MARK.column}]:not(${BLOCKS})` : `[${MARK.column}=""]`;
     const size = WIDTHS[width];
     return `html[${MARK.width}="${width}"] ${column} { box-sizing: border-box !important; inline-size: ${size} !important; min-inline-size: 0 !important; max-inline-size: none !important; flex-shrink: 0 !important; margin-inline: calc((100% - ${size}) / 2) !important; }`;
   });
@@ -385,6 +428,6 @@ export function buildCss({ fontUrl = (file) => file } = {}) {
     );
   }
 
-  rules.push(...widthRules(), ...themeRules(), ...markRules(), ...rowRules());
+  rules.push(...widthRules(), ...themeRules(), ...markRules(), ...blockWidthRules(), ...rowRules());
   return `${rules.join("\n")}\n`;
 }
