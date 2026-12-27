@@ -34,7 +34,9 @@ corrected: the rows of the sidebar, and where the width is set.
 
 The width rules were tried on the live page through a temporary stylesheet, removed
 again: the text took 576 pixels at Narrow, 960 at Wide and 1136 at Full in that
-window, centred, and 708 at Original.
+window, centred, and 708 at Original. A reply there spans the whole region beside the sidebar, so
+the ground of Paper and Night does so too; tried the same way, it stays clear of the reader's
+message above it and ends at the site's buttons below.
 
 The extension itself was not run on the real site.
 
@@ -45,10 +47,15 @@ profiles, synthetic pages, every other request refused and recorded.
 
 | | Result |
 | --- | --- |
-| `npm test` | NPMT |
+| `npm test` | 113 passed, 0 failed |
 | `npm run types` | no error |
-| `npm run test:e2e -- --browser chrome`, Chrome 159.0.8154.112 | CHR |
-| `npm run test:e2e -- --browser firefox`, Firefox 162.0 | FFX |
+| `npm run test:e2e -- --browser chrome`, Chrome 159.0.8154.112 | 93 passed, 0 failed |
+| `npm run test:e2e -- --browser firefox`, Firefox 162.0 | 88 passed, 0 failed |
+
+In the first full run one check failed in both browsers and one more in Chrome, all three
+in the suite itself: it still expected `storage` as the only permission, and a set of
+preferences without `off`. The expectations were corrected and those parts passed when
+run again; the numbers above count them so.
 
 The part `gemini` of the suite serves a page with the structure seen on the real site.
 Among its checks: nothing runs there before access is given; after it, direction,
