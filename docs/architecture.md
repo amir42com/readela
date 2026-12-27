@@ -556,7 +556,10 @@ place, and two around an installation: when Readela is installed, and never
 after an update, it opens the first page (`welcome/welcome.html`, the
 extension's own) in a tab; and at an installation, an update of Readela or an
 update of the browser it registers the content script for the optional site
-(`access.js`).
+(`access.js`). It does that again when access is given, in case it failed before,
+and when access is taken back, wherever that was done, it adds the site to `off`:
+a content script that already runs in an open page goes on without access, and
+the stored choice is what it follows.
 
 It hears the commands, and passes a command to the tab the browser names (or
 the active tab of the window last in front) as the message the popup's button
@@ -633,8 +636,8 @@ is much enlarged or the room very small, choices go on to a second line whole.
 At the browser's ordinary zoom the popup is shown whole in each of its views.
 
 **The first page** asks for a look, shows the same sample larger, and links to
-ChatGPT and Claude. For Gemini it has a button that asks for access, which becomes
-a link once that is given. A choice there is stored like one made in the popup. It says
+ChatGPT and Claude. For Gemini it has a button that asks for access and turns the
+site's switch on, and becomes a link once both are so. A choice there is stored like one made in the popup. It says
 that a conversation already open has to be reloaded once.
 
 The links in both pages are ordinary links; nothing is requested until one is

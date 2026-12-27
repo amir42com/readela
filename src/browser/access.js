@@ -2,13 +2,16 @@
 //
 // A site named in the manifest under `optional_host_permissions` is one
 // Readela does not reach until the reader allows it: the browser asks, and
-// keeps the answer. The content script for such a site is registered once,
-// when Readela is installed or updated; the browser runs it there only while
-// the access is given, so taking the access back is enough to stop it.
+// keeps the answer. The content script for such a site is registered when
+// Readela is installed or updated, and again when access is given; the browser
+// runs it there only while the access is given.
 
 import { api } from "./api.js";
 
 const SCRIPT = "optional-sites";
+
+/** The site the reader is asked about, by the name of its adapter. */
+export const OPTIONAL_SITE = "gemini";
 
 const optionalSites = () => ({ origins: api.runtime.getManifest().optional_host_permissions });
 
@@ -35,7 +38,7 @@ export async function requestAccess() {
   }
 }
 
-/** Give the access back. Open pages keep what they have until they are loaded again. */
+/** Give the access back. Open pages follow the stored switch, see the background component. */
 export async function dropAccess() {
   try {
     return await api.permissions.remove(optionalSites());

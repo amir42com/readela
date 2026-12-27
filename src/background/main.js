@@ -1,5 +1,5 @@
-// Background component. It does two things for the bookmark, and two at an
-// installation:
+// Background component. It does two things for the bookmark, two at an
+// installation, and one when access to a site changes:
 //
 // - it hears the commands the browser manages for Readela (save or update the
 //   bookmark, return to it, remove it) and passes each to the page in the tab
@@ -14,17 +14,19 @@
 //   reader pick a look. Never after an update;
 // - when Readela is installed or updated it registers its content script for
 //   the sites a reader allows separately. The browser runs it there only once
-//   the reader has.
+//   the reader has;
+// - when the reader takes that access back, also in the browser's own settings,
+//   it switches Readela off for the site, so that a page still open is let go.
 //
 // It keeps nothing between two changes but their order, sets no timer, makes
 // no request and asks the reader for nothing. The browser starts it when a command or a request arrives and
 // lets it go afterwards; one that starts again starts from what is stored.
 
-import { registerOptionalSites } from "../browser/access.js";
+import { OPTIONAL_SITE, hasAccess, registerOptionalSites } from "../browser/access.js";
 import { api } from "../browser/api.js";
 import { answerMarkChanges, askTab } from "../browser/messages.js";
 import { COMMANDS } from "../browser/shortcut.js";
-import { createMarkWriter } from "../browser/storage.js";
+import { createMarkWriter, switchOffFor } from "../browser/storage.js";
 
 /**
  * Pass a command to the tab it was given in: the tab the browser names, or
@@ -72,6 +74,21 @@ export async function onInstalled({ reason }) {
   }
 }
 api.runtime.onInstalled?.addListener(onInstalled);
+
+/** Access was given: register again, in case that failed at the installation. */
+export async function onAccessGiven() {
+  registerOptionalSites().catch(() => {});
+}
+api.permissions?.onAdded?.addListener(onAccessGiven);
+
+/**
+ * Access was taken back. The browser starts the content script no more, but
+ * one that already runs in an open page goes on: it follows the stored choice.
+ */
+export async function onAccessTaken() {
+  if (!(await hasAccess())) await switchOffFor(OPTIONAL_SITE).catch(() => {});
+}
+api.permissions?.onRemoved?.addListener(onAccessTaken);
 // Reachable by name inside this component only, so that the handler can be
 // called where a key the browser manages cannot be pressed: in the tests.
 globalThis.readelaOnCommand = onCommand;

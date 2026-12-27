@@ -121,8 +121,8 @@ No message content, site name, address or history is stored in readable form.
 Nothing else is requested, and no other site is accessed.
 
 You can take the access to Gemini back at any time: switch Gemini off in the
-popup, or withdraw it in your browser's settings for extensions. Readela then no
-longer runs there. For ChatGPT and Claude, the switch in the popup makes Readela
+popup, or withdraw it in your browser's settings for extensions. Readela then stops
+there at once, also in a page that is open. For ChatGPT and Claude, the switch in the popup makes Readela
 do nothing on that site; your browser's settings can withdraw the access as well.
 
 From version 0.3.0 the packaged font files are made

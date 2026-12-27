@@ -9,6 +9,9 @@ const opened = [];
 const data = {};
 let installed;
 let windowless = false;
+let access = true;
+let givenAccess;
+let takenAccess;
 let fileAddress = (file) => `moz-extension://readela/${file}`;
 const scripts = new Map();
 globalThis.browser = {
@@ -32,6 +35,11 @@ globalThis.browser = {
         Object.assign(data, structuredClone(values));
       },
     },
+  },
+  permissions: {
+    contains: async () => access,
+    onAdded: { addListener: (listener) => (givenAccess = listener) },
+    onRemoved: { addListener: (listener) => (takenAccess = listener) },
   },
   scripting: {
     getRegisteredContentScripts: async ({ ids }) => ids.filter((id) => scripts.has(id)).map((id) => scripts.get(id)),
@@ -92,4 +100,26 @@ test("the content script for the sites a reader allows is registered at an insta
     await new Promise((resolve) => setTimeout(resolve, 5));
     assert.deepEqual([...scripts.values()], [wanted]);
   }
+});
+
+test("access that is given registers the content script where that is missing", async () => {
+  scripts.clear();
+  await givenAccess();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual([...scripts.keys()], ["optional-sites"]);
+});
+
+test("access that is taken back, wherever, switches the site off and changes nothing else", async () => {
+  const key = "readela.preferences";
+  data[key] = { version: 2, enabled: true, theme: "paper", off: ["claude"] };
+  await takenAccess(); // another access than the one that counts, or given again meanwhile
+  assert.deepEqual(data[key].off, ["claude"]);
+  access = false;
+  await takenAccess();
+  assert.deepEqual(data[key].off, ["claude", "gemini"]);
+  assert.equal(data[key].theme, "paper");
+  const before = structuredClone(data[key]);
+  await takenAccess();
+  assert.deepEqual(data[key], before);
+  access = true;
 });

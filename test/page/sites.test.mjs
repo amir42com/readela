@@ -15,6 +15,7 @@ import {
   WIDTH_CHOICES,
   conversationId,
 } from "../../src/core/index.js";
+import { OPTIONAL_SITE } from "../../src/browser/access.js";
 import { COMMANDS } from "../../src/browser/shortcut.js";
 import { SITES, matchPatterns, optionalPatterns, siteFor } from "../../src/page/sites/index.js";
 
@@ -157,6 +158,8 @@ test("three commands, with no key of their own, and a background component of on
   assert.deepEqual(background.match(/\S+\.addListener\(\w+\)/g), [
     "api.commands?.onCommand?.addListener(onCommand)",
     "api.runtime.onInstalled?.addListener(onInstalled)",
+    "api.permissions?.onAdded?.addListener(onAccessGiven)",
+    "api.permissions?.onRemoved?.addListener(onAccessTaken)",
   ]);
   // The page for a new reader opens for an install and for nothing else.
   assert.match(background, /if \(reason !== "install"\) return;/);
@@ -289,7 +292,7 @@ test("every site has a switch in the popup; the site that needs access is asked 
   assert.deepEqual(switches.map((match) => [match[1], match[2]]), SITES.map((site) => [site.id, site.name]));
   assert.deepEqual([...html.matchAll(/data-opens="(\w+)" href="([^"]+)"/g)].map((match) => [match[1], match[2]]), SITES.map((site) => [site.id, `https://${site.hosts[0]}`]));
   const asked = SITES.filter((site) => site.optional).map((site) => site.id);
-  assert.deepEqual([script.match(/ASKED_FOR = "(\w+)"/)[1]], asked);
+  assert.deepEqual([OPTIONAL_SITE], asked);
   // Nothing but these two pages asks, once each, and only for what the manifest names.
   for (const file of ["ui/popup.js", "ui/welcome.js"]) assert.equal(source(file).match(/requestAccess\(\)/g).length, 1, file);
   assert.match(source("ui/welcome.js"), /addEventListener\("click", async \(\) => \{\s*await requestAccess\(\);/);

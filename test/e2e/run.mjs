@@ -795,7 +795,7 @@ const GEMINI_PARTS = {
 // the browser itself keeps it: Chrome's own page of extensions, or Firefox's
 // record. Chrome then answers the switch in the popup without asking again,
 // as it does for a reader who had allowed it before.
-async function allowGemini(name, browser, popupUrl) {
+async function allowGemini(name, browser, popupUrl, allowed = true) {
   const origin = "https://gemini.google.com/*";
   const page = await browser.newPage();
   try {
@@ -803,16 +803,18 @@ async function allowGemini(name, browser, popupUrl) {
       // The load of this page is not reported by the protocol.
       await page.goto("about:addons", { timeout: 3000 }).catch(() => {});
       await page.evaluate(
-        async (id, given) => {
+        async (id, given, change) => {
           const { ExtensionPermissions } = globalThis.ChromeUtils.importESModule("resource://gre/modules/ExtensionPermissions.sys.mjs");
-          await ExtensionPermissions.add(id, { origins: [given], permissions: [] }, globalThis.WebExtensionPolicy.getByID(id).extension);
+          await ExtensionPermissions[change](id, { origins: [given], permissions: [] }, globalThis.WebExtensionPolicy.getByID(id).extension);
         },
         FIREFOX_ADDON_ID,
         origin,
+        allowed ? "add" : "remove",
       );
     } else {
       await page.goto("chrome://extensions/");
-      await page.evaluate((id, given) => globalThis.chrome.developerPrivate.addHostPermission(id, given), new URL(popupUrl).host, origin);
+      const change = allowed ? "addHostPermission" : "removeHostPermission";
+      await page.evaluate((id, given, call) => globalThis.chrome.developerPrivate[call](id, given), new URL(popupUrl).host, origin, change);
     }
   } finally {
     await page.close();
@@ -4496,6 +4498,29 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.deepEqual(await off(), []);
     });
 
+    await step("Gemini: access taken back in the browser's own settings lets go of the open page; the first page turns Gemini on again", async () => {
+      await allowGemini(name, browser, popupUrl, false);
+      await released(gemini);
+      assert.deepEqual(await footprint(gemini), { marked: 0, customProperties: 0 });
+      assert.deepEqual(await off(), ["gemini"]);
+      assert.equal(await access(), false);
+
+      // Access alone does not turn the switch on: the reader does, here on the first page.
+      await allowGemini(name, browser, popupUrl);
+      const first = await browser.newPage();
+      await first.goto(new URL("../welcome/welcome.html", popupUrl).href, { waitUntil: "domcontentloaded", timeout: 5000 }).catch(() => {});
+      await first.waitForFunction(() => document.querySelector("#gemini-allow")?.hidden === false, { timeout: 8000, polling: 200 });
+      await front(first);
+      await press(first, "#gemini-allow");
+      await first.waitForFunction(() => document.querySelector("#gemini-link").hidden === false && document.querySelector("#gemini-allow").hidden, { timeout: 8000, polling: 200 });
+      assert.deepEqual(await off(), []);
+      await first.close();
+      await front(gemini);
+      await waitForMark(gemini, "#g-p-en-start", "rtl");
+      await loadPopup(popup, `${popupUrl}?tab=${await tabOf("Gemini")}`);
+      assert.deepEqual(await switches(), { chatgpt: true, claude: true, gemini: true });
+    });
+
     await step("Gemini switched off: the open page is the site's again at once, and the access is given back", async () => {
       await switchFor("gemini");
       await released(gemini);
@@ -5170,6 +5195,28 @@ async function checkRestart(name) {
   }
 }
 
+// Gemini, once allowed, over a restart of the browser: the reader is not asked
+// again, and a page is read without a visit to the popup.
+async function checkGeminiRestart(name) {
+  const profile = mkdtempSync(path.join(os.tmpdir(), `readela-${name}-gemini-restart-`));
+  let browser = null;
+  try {
+    for (const time of ["first", "second"]) {
+      const started = await start(name, "light", profile);
+      browser = started.browser;
+      await started.welcome?.close();
+      if (time === "first") await allowGemini(name, browser, started.popupUrl);
+      const page = await openFixture(browser, [], GEMINI_FIXTURE_URL);
+      await waitForMark(page, "#g-p-en-start", "rtl");
+      await browser.close();
+      browser = null;
+    }
+  } finally {
+    await browser?.close().catch(() => {});
+    rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+}
+
 // ---------------------------------------------------------------------------
 
 // One part, in this process. What it found goes to the process that started it.
@@ -5190,6 +5237,9 @@ async function runPart(name, part) {
 
   if (part === "restart") {
     await alone("a saved place survives a restart of the browser and is returned to afterwards", () => checkRestart(name));
+    // Chrome forgets an extension that the protocol installed, and with it what
+    // the reader allowed, when it is closed: there is nothing to restart there.
+    if (name === "firefox") await alone("Gemini that was allowed is still read after a restart of the browser", () => checkGeminiRestart(name));
     return report;
   }
 

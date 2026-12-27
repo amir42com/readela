@@ -6,7 +6,7 @@
 // The line under the name says what Readela is doing on this page. Where it
 // is doing nothing, a plain message says why and what helps.
 
-import { dropAccess, hasAccess, requestAccess } from "../browser/access.js";
+import { OPTIONAL_SITE, dropAccess, hasAccess, requestAccess } from "../browser/access.js";
 import { api } from "../browser/api.js";
 import { askPage, reloadPage } from "../browser/messages.js";
 import { assignedShortcuts, openShortcutSettings } from "../browser/shortcut.js";
@@ -57,7 +57,6 @@ const ALL_OFF = "Readela is switched off for every site. Turn on the one you rea
 
 // The site Readela reaches only after the reader has allowed it: the browser
 // asks when its switch is turned on.
-const ASKED_FOR = "gemini";
 const SITE_NOTES = {
   allowed: "Readela now works in Gemini. Reload a conversation that is already open.",
   refused: "Readela still has no access to Gemini.",
@@ -148,7 +147,7 @@ function say(element, text, warning = false) {
   else delete element.dataset.kind;
 }
 
-const isSiteOn = (site) => isOnFor(preferences, site.dataset.site) && (allowed || site.dataset.site !== ASKED_FOR);
+const isSiteOn = (site) => isOnFor(preferences, site.dataset.site) && (allowed || site.dataset.site !== OPTIONAL_SITE);
 
 function render() {
   const on = preferences.enabled;
@@ -218,7 +217,7 @@ function renderPlace() {
 async function switchSite(input) {
   const { site } = input.dataset;
   const on = input.checked;
-  const access = site !== ASKED_FOR ? null : on ? requestAccess() : dropAccess();
+  const access = site !== OPTIONAL_SITE ? null : on ? requestAccess() : dropAccess();
   said = null;
   say($("site-note"), "");
   await update({ off: on ? preferences.off.filter((id) => id !== site) : [...preferences.off, site] });
