@@ -45,7 +45,8 @@
       infinite-scroller { flex: 1; position: relative; display: flex; flex-direction: column; box-sizing: border-box; padding: 72px 12px 24px; overflow: hidden scroll; container: chat-area / inline-size; }
       .conversation-container { display: flex; flex-direction: column; flex: none; margin-bottom: 24px; }
       user-query { display: flex; justify-content: center; }
-      user-query-content { box-sizing: border-box; width: 100%; max-width: 708px; padding-bottom: 56px; }
+      .user-query-container { display: block; box-sizing: border-box; width: 100%; max-width: 708px; }
+      user-query-content { padding-bottom: 56px; }
       .bubble { width: fit-content; max-width: 452px; margin-inline-start: auto; padding: 12px 16px; border-radius: 24px; background: #e9eef6; }
       @media (prefers-color-scheme: dark) { .bubble { background: #333537; } }
       .query-text { position: relative; overflow: hidden; }
