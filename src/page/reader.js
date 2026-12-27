@@ -82,7 +82,7 @@ export function createReader({
   const surface = createSurface(page, column);
   const { ownsProse, partKind, markIsland, examineIslands, measureSite, measureFont, watchSite } = surface;
   const blocks = createBlocks(page, surface);
-  const { processTree, examineBlocks, outermostCandidate, forgetMirrors } = blocks;
+  const { processTree, examineBlocks, holdPlain, outermostCandidate, forgetMirrors } = blocks;
   const places = createPlaces(page, surface);
   const { shown, responses, blockToSave, positionOf, locate, keepPlace, hidePlace, flash, lookAgain } = places;
   const search = createSearch(page, places);
@@ -109,6 +109,7 @@ export function createReader({
     examineColumn(scope);
     examineBlocks();
     examineIslands();
+    holdPlain();
   }
 
   // Remove every block mark and keep the saved place, which does not depend

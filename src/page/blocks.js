@@ -24,6 +24,7 @@ export function createBlocks(page, surface) {
   let mirrorChecked = new WeakSet(); // lists and quotations already examined for mirroring
   let freshBlocks = []; // blocks given a direction in this pass, whose alignment is not yet examined
   let freshPlain = new Set(); // items and cells found to hold left-to-right text only, not yet examined
+  let held = []; // ... and examined, with the side each is held to, not yet marked
 
   // Text of an element for measurement. Subtrees matching `skip` are left out.
   function textOf(element, skip) {
@@ -230,13 +231,6 @@ export function createBlocks(page, surface) {
   // browser works out styles once for all of them.
   function examineBlocks() {
     if (freshBlocks.length === 0) return;
-    const held = [];
-    examineLayout(held);
-    // After the last read, so that these marks are worked out with the rest.
-    for (const [element, side] of held) setMark(element, MARK.plain, side);
-  }
-
-  function examineLayout(held) {
     const marked = [...new Set(freshBlocks)].filter((element) => element.isConnected && element.hasAttribute(MARK.dir));
     freshBlocks = [];
     const plain = freshPlain;
@@ -275,6 +269,17 @@ export function createBlocks(page, surface) {
     }
   }
 
+  /**
+   * Mark the items and cells `examineBlocks` found to hold left-to-right text
+   * only. Nothing else depends on it, so it comes after everything that is
+   * read from the browser, which then has no reason to work out styles again
+   * before the page is painted.
+   */
+  function holdPlain() {
+    for (const [element, side] of held) setMark(element, MARK.plain, side);
+    held = [];
+  }
+
   function applyMirror(element, mirror) {
     for (const [property, value] of Object.entries(mirror)) element.style.setProperty(property, value);
     setMark(element, MARK.mirror, "");
@@ -298,7 +303,8 @@ export function createBlocks(page, surface) {
     forgetMirrors();
     freshBlocks = [];
     freshPlain = new Set();
+    held = [];
   }
 
-  return { processTree, examineBlocks, outermostCandidate, forgetMirrors, forget };
+  return { processTree, examineBlocks, holdPlain, outermostCandidate, forgetMirrors, forget };
 }
