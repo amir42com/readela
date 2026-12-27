@@ -24,14 +24,20 @@ src/_locales/  the manifest name and description in the languages of the store p
 
 ## Core (`src/core/`)
 
-- `script.js` — `measureScripts(text)` returns `{ rtl, ltr }`: word counts by
-  writing direction. Digits, punctuation, symbols and addresses are not
-  counted.
-- `direction.js` — `decideDirection(counts)` and
-  `resolveDirection({ counts, mode, context })` return `"rtl"`, `"ltr"`, or
-  nothing when the page should be left alone, which is always the case in the
-  unchanged mode.
-- `preferences.js` — the preference object (version 2), its validation
+- `script.js`: `measureScripts(text)` counts the words of a text by writing
+  direction. Digits, punctuation, symbols and addresses are not counted. The
+  time it takes grows with the length of the text and no faster, also where a
+  long text has no spaces. `isLeftToRightText(text)` says whether a text has
+  letters and none of them right-to-left.
+- `direction.js`: `decideDirection(counts, around)` and
+  `resolveDirection({ counts, mode, context, parts, head })` return `"rtl"`,
+  `"ltr"`, or nothing when the page should be left alone, which is always the
+  case in the unchanged mode. Where the words of a list leave it in doubt its
+  items decide (`parts`), and a list of names and terms (fewer than three
+  words to an item on average) takes the direction of a right-to-left text
+  before it; where the words of a table leave it in doubt its headings decide
+  (`head`).
+- `preferences.js`: the preference object (version 2), its validation
   (`normalizePreferences`, which is also the migration from version 1),
   reset, `changesPage`, the description of the packaged fonts, and
   `resolveTypography`, which turns choices into a font stack, a scale and a
@@ -43,11 +49,11 @@ src/_locales/  the manifest name and description in the languages of the store p
   every aspect except direction, and `lookOf` says which look the preferences
   amount to, or none. No look is stored; what is stored is always the single
   choices.
-- `theme.js` — the Paper and Night palettes, the colours of the saved place,
+- `theme.js`: the Paper and Night palettes, the colours of the saved place,
   the WCAG contrast calculation the palettes are held to by the tests, and
   `colourAlpha`, which reads how opaque a colour is from the text a browser
   reports for it.
-- `marker.js` — the saved place as data: fingerprints, the identity of a
+- `marker.js`: the saved place as data: fingerprints, the identity of a
   conversation, the record of a place, `locatePlace`, the bounded list of
   saved places with its rule at the limit (`canSave`), and `indexMarks`,
   which lets the reader ask for a conversation's place at the same cost
@@ -58,7 +64,7 @@ is tested with Node's built-in test runner and nothing else.
 
 ## Page integration (`src/page/`)
 
-- `sites/` — one adapter per supported site, each plain data, and nothing else
+- `sites/`: one adapter per supported site, each plain data, and nothing else
   site-specific anywhere. An adapter says who owns what on the page; the
   contract is documented in `sites/index.js`:
 
@@ -105,20 +111,25 @@ is tested with Node's built-in test runner and nothing else.
     that reads against the page's direction is compared under both
     directions: if the page's indentation and border did not move, they are
     pinned to a physical side and are re-expressed on logical sides; if they
-    moved, the page's own layout is left as it is.
+    moved, the page's own layout is left as it is. An item or a cell of a
+    right-to-left list or table whose own text is left-to-right only is
+    marked (`data-readela-plain`, in Auto): its line is ordered by its own
+    text, so "C++" does not become "++C", while its marker and its side stay
+    those of the list or the table.
   - **Reading surface.** Described under "Reading themes".
   - **Text width.** Described under "Text width".
   - **Saved place.** Described under "Saved place".
   - **What the page holds.** Asked by the popup, and never by itself, the
-    reader answers what it finds to read (`pageState`): replies (`ready`), a
-    page that is no conversation (`elsewhere`), no reply on a page that is
-    still changing (`waiting`), no reply but some text it can set (`part`),
+    reader answers what it finds to read (`pageState`): replies (`ready`,
+    also where the address names no conversation, as in a temporary or a
+    shared one), no reply on a page that is no conversation (`elsewhere`), no
+    reply on a page that is still changing (`waiting`), no reply but some text it can set (`part`),
     or nothing (`unread`). The popup turns that into plain words, so a site
     that has changed is said and not passed over in silence.
   - **Following the page.** Described under "What runs, and when".
     `apply` is idempotent; `stop` removes every mark and custom property
     and releases everything the reader holds.
-- `style.js` — the whole stylesheet as text, keyed on the marks. It is static:
+- `style.js`: the whole stylesheet as text, keyed on the marks. It is static:
   without marks it has no effect. The build writes it to `content.css`.
 
 ### Reading themes
@@ -180,16 +191,16 @@ decides everything:
    unit the reader found itself carries `data-readela-unit="found"` where it
    holds anything that could be taken for reading text. The reader notes on
    the unit what it needs, after reading the unit's own colours once:
-   - `surface` — the site's own measured background is put behind it, so
+   - `surface`: the site's own measured background is put behind it, so
      what it shows is seen on the ground it was made for: where it shows
      text, the label of a control included; where it holds a drawing larger
      than an icon, also one that is an image with a clear ground; and where
      it has a see-through tint of its own (a divider). A unit with an opaque
      background of its own needs none, and neither does one that shows
      nothing but icons (a row of controls);
-   - `round` — in the unit's own corner radii where its shape is rounded, so
+   - `round`: in the unit's own corner radii where its shape is rounded, so
      no corner of another colour shows around it;
-   - `text` — where its text takes its colour from around it, it keeps the
+   - `text`: where its text takes its colour from around it, it keeps the
      site's measured text colour; a unit that sets a colour of its own keeps
      that.
 
@@ -356,7 +367,8 @@ move or remove it. No place is dropped to make room.
    header and some of what precedes it stays in view; a block taller than the
    room begins at the top of the area. A return is reported only after the
    place has been looked up again and begins clearly in the reading area; the
-   placement is corrected up to three times where the page moves it.
+   placement is corrected up to three times where the page moves it. A reader
+   who does anything meanwhile is not pulled back: nothing more is moved.
 
 A place that is not found stays saved. Nothing but Remove, or saving another
 place in the same conversation, removes it.

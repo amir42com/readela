@@ -5,7 +5,7 @@ import {
   decideDirection,
   directionOfText,
   isAddressText,
-  measureScripts,
+  isLeftToRightText, measureScripts,
   resolveDirection,
 } from "../../src/core/index.js";
 
@@ -67,6 +67,25 @@ test("web and e-mail addresses are not counted as left-to-right words", () => {
   const text = "مستندات: https://developer.mozilla.org/en-US/docs/Web/CSS/direction و docs@example.org";
   assert.deepEqual(words(text), { rtl: 2, ltr: 0 });
   assert.equal(directionOfText(text), "rtl");
+});
+
+test("text without a space is measured in one pass, however long it is", () => {
+  const began = performance.now();
+  // Data pasted into a message, Chinese text, a long number, a table of numbers.
+  assert.deepEqual(words("aB3/".repeat(25000)), { rtl: 0, ltr: 25000 });
+  assert.deepEqual(words("汉".repeat(100000)), { rtl: 0, ltr: 1 });
+  assert.deepEqual(words("7".repeat(100000)), { rtl: 0, ltr: 0 });
+  assert.deepEqual(words("1,".repeat(50000)), { rtl: 0, ltr: 0 });
+  assert.deepEqual(words("@".repeat(100000)), { rtl: 0, ltr: 0 });
+  // Trying again from every character takes several seconds for each of these.
+  assert.ok(performance.now() - began < 1000, `took ${Math.round(performance.now() - began)} ms`);
+});
+
+test("an address inside a run of text is left out, and what stands before a web address is counted", () => {
+  assert.deepEqual(words("مستندات:https://example.org/a"), { rtl: 1, ltr: 0 });
+  assert.deepEqual(words("(name@example.org)"), { rtl: 0, ltr: 0 });
+  assert.deepEqual(words("@name a@b"), { rtl: 0, ltr: 3 });
+  assert.deepEqual(words("https://example.org/@name.x"), { rtl: 0, ltr: 0 });
 });
 
 test("a word joined by a zero-width non-joiner is one word", () => {
@@ -149,6 +168,32 @@ test("a list in doubt is decided by its items, a table or a quotation by its wor
   // Without its items (a table, a quotation) the same words decide by their share.
   assert.equal(resolveDirection({ counts: whole(checklist), mode: "auto" }), "ltr");
   assert.equal(decideDirection({ rtl: 3, ltr: 6 }), "ltr");
+});
+
+test("a list of names and terms takes the direction of a right-to-left text around it; a list of sentences does not", () => {
+  const items = (texts) => texts.map((text) => measureScripts(text));
+  const whole = (texts) => measureScripts(texts.join(" "));
+  const decide = (texts, context) => resolveDirection({ counts: whole(texts), mode: "auto", context, parts: items(texts) });
+  const terms = ["Python", "C++", "Node.js (LTS)", "Visual Studio Code"];
+  assert.equal(decide(terms, "rtl"), "rtl");
+  assert.equal(decide(terms, "ltr"), "ltr");
+  assert.equal(decide(terms, null), "ltr");
+  assert.equal(decide(["Install the package", "Run the tests"], "rtl"), "ltr");
+  // The explicit choice still wins.
+  assert.equal(resolveDirection({ counts: whole(terms), mode: "ltr", context: "rtl", parts: items(terms) }), "ltr");
+});
+
+test("where its words leave a table in doubt, its headings decide", () => {
+  const counts = { rtl: 2, ltr: 14 };
+  assert.equal(resolveDirection({ counts, mode: "auto", head: { rtl: 2, ltr: 0 } }), "rtl");
+  assert.equal(resolveDirection({ counts, mode: "auto", head: { rtl: 0, ltr: 3 } }), "ltr");
+  assert.equal(resolveDirection({ counts, mode: "auto", head: { rtl: 1, ltr: 4 } }), "ltr");
+  assert.equal(resolveDirection({ counts, mode: "auto", head: null }), "ltr");
+});
+
+test("left-to-right text is text with letters and none of them right-to-left", () => {
+  for (const text of ["C++", ".env", "What next?", "Ελληνικά", "中文"]) assert.equal(isLeftToRightText(text), true, text);
+  for (const text of ["", "42", "+", "زبان C++", "עברית", undefined]) assert.equal(isLeftToRightText(text), false, String(text));
 });
 
 test("an explicit direction overrides the automatic decision", () => {

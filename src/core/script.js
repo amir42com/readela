@@ -15,15 +15,35 @@ const RTL_LETTER =
   /(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
 
 const LETTER = /\p{L}/u;
+const LTR_LETTER = /(?=\p{L})[^\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Adlam}]/u;
 
 // Web addresses and e-mail addresses are Latin by syntax, not by language, so
 // they would otherwise make a right-to-left sentence look left-to-right.
-const ADDRESS = /(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+/giu;
+//
+// Text can go on for a hundred thousand characters without a space: Chinese or
+// Japanese, or data pasted into a message. An address and a figure are
+// therefore looked for in one pass over the text, never by trying again from
+// every character of such a run, which would hold the page up for seconds.
+const RUN = /\S+/gu;
+const MAYBE_ADDRESS = /@|:\/\/|www\./iu;
+const WEB_ADDRESS = /(?:https?:\/\/|www\.)\S+/iu;
+
+// A run of text without its address. An e-mail address takes the whole run it
+// stands in; a web address begins where it begins.
+function withoutAddress(run) {
+  const at = run.indexOf("@", 1);
+  const isMail = at !== -1 && run.lastIndexOf(".", run.length - 2) > at + 1;
+  if (isMail && !/^(?:https?:\/\/|www\.)/iu.test(run)) return " ";
+  return run.replace(WEB_ADDRESS, " ");
+}
 
 // A figure with its unit attached (2M, 103K, 4.5GB, 10x, 3D) is a number, not
 // a word: one or two letters directly after digits. A figure alone in a card
-// or a table cell then follows what is around it, like any other number.
-const FIGURE = /(?<![\p{L}\p{M}])\p{Nd}[\p{Nd}.,٫٬]*\p{L}{1,2}(?![\p{L}\p{M}])/gu;
+// or a table cell then follows what is around it, like any other number. The
+// digits are matched with or without a unit, so that none is looked at twice.
+const FIGURE = /(?<![\p{L}\p{M}])\p{Nd}[\p{Nd}.,٫٬]*(\p{L}{1,2}(?![\p{L}\p{M}]))?/gu;
+
+const withoutUnit = (figure, unit) => (unit === undefined ? figure : " ");
 
 /**
  * Count the words of a text by writing direction, and note its shape: the
@@ -42,7 +62,9 @@ export function measureScripts(text) {
   const counts = { rtl: 0, ltr: 0, first: null, last: null, places: 0 };
   if (typeof text !== "string" || text.length === 0) return counts;
 
-  for (const word of text.replace(ADDRESS, " ").replace(FIGURE, " ").match(WORD) ?? []) {
+  // Most texts hold no address at all.
+  const own = MAYBE_ADDRESS.test(text) ? text.replace(RUN, withoutAddress) : text;
+  for (const word of own.replace(FIGURE, withoutUnit).match(WORD) ?? []) {
     const kind = RTL_LETTER.test(word) ? "rtl" : LETTER.test(word) ? "ltr" : null;
     if (kind === null) continue;
     counts[kind] += 1;
@@ -51,4 +73,16 @@ export function measureScripts(text) {
     counts.last = kind;
   }
   return counts;
+}
+
+/**
+ * Whether a text has letters, and none of them right-to-left: a name, a term
+ * or a sentence in Latin letters. Set in a right-to-left line, its first and
+ * last signs would change sides ("C++" shown as "++C").
+ *
+ * @param {string} text
+ * @returns {boolean}
+ */
+export function isLeftToRightText(text) {
+  return typeof text === "string" && LTR_LETTER.test(text) && !RTL_LETTER.test(text);
 }

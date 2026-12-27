@@ -82,7 +82,7 @@ export function createReader({
   const surface = createSurface(page, column);
   const { ownsProse, partKind, markIsland, examineIslands, measureSite, measureFont, watchSite } = surface;
   const blocks = createBlocks(page, surface);
-  const { processTree, examineBlocks, outermostCandidate, forgetMirrors } = blocks;
+  const { processTree, examineBlocks, holdPlain, outermostCandidate, forgetMirrors } = blocks;
   const places = createPlaces(page, surface);
   const { shown, responses, blockToSave, positionOf, locate, keepPlace, hidePlace, flash, lookAgain } = places;
   const search = createSearch(page, places);
@@ -109,6 +109,7 @@ export function createReader({
     examineColumn(scope);
     examineBlocks();
     examineIslands();
+    holdPlain();
   }
 
   // Remove every block mark and keep the saved place, which does not depend
@@ -130,8 +131,9 @@ export function createReader({
 
   /**
    * What Readela finds to read on this page:
-   *   "ready"      replies, by the site's own structure
-   *   "elsewhere"  the page is not a conversation
+   *   "ready"      replies, by the site's own structure, also on a page whose
+   *                address names no conversation (a temporary or a shared one)
+   *   "elsewhere"  no reply, and the page is not a conversation
    *   "waiting"    no reply yet, on a page that is still changing
    *   "part"       no reply, and only some text Readela can set
    *   "unread"     nothing Readela can read
@@ -140,9 +142,9 @@ export function createReader({
    * @returns {"ready" | "elsewhere" | "waiting" | "part" | "unread"}
    */
   function pageState() {
-    if (conversation() === null) return "elsewhere";
     const scope = scopeElement();
     for (const element of scope.querySelectorAll(site.prose)) if (ownsProse(element, scope)) return "ready";
+    if (conversation() === null) return "elsewhere";
     if (document.readyState !== "complete" || Date.now() - state.changedAt < STILL_CHANGING_MS) return "waiting";
     const text = [...scope.querySelectorAll(`[${MARK.top}]`)];
     return text.some((element) => element.closest(site.user) === null) ? "part" : "unread";
@@ -216,6 +218,7 @@ export function createReader({
     if (!found.element) return { status: "unresolved" };
     const reached = await arrive(found.element, searched);
     if (reached === null) return { status: "unresolved" };
+    if (reached.status === "stopped") return { status: "stopped" };
     return { status: reached.status === "exact" ? "arrived" : "approximate" };
   }
 

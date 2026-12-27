@@ -25,6 +25,19 @@ export const RTL_SHARE_THRESHOLD = 0.4;
  */
 export const RTL_LEAD_SHARE = 0.2;
 
+/**
+ * Fewer words than this to an item, on average, make a list one of names and
+ * terms ("Python", "Visual Studio Code") and not of sentences.
+ */
+export const TERM_WORDS = 3;
+
+// A list of names and terms in a right-to-left text belongs to that text,
+// whatever letters they are written in; a list of sentences does not.
+function isTermList(parts) {
+  const words = parts.map(({ rtl, ltr }) => rtl + ltr).filter((count) => count > 0);
+  return words.length > 0 && words.reduce((sum, count) => sum + count, 0) / words.length < TERM_WORDS;
+}
+
 // Below the threshold the words alone would say left-to-right. A sentence in
 // a right-to-left language that is mostly terms in Latin letters ("CTA و View
 // Projects در Hero Section Pass شد") is still that language's sentence, and
@@ -51,15 +64,21 @@ function shapeSays(counts, context) {
  * @param {"rtl" | "ltr" | null} [around.context] direction of the text around the block
  * @param {{ rtl: number, ltr: number }[] | null} [around.parts] measurements of the items of a list.
  *   A list is one unit, and where its words leave it in doubt its items
- *   decide: each is a sentence of its own.
+ *   decide: each is a sentence of its own. A list of names and terms takes
+ *   the direction of a right-to-left text around it.
+ * @param {{ rtl: number, ltr: number } | null} [around.head] measurement of the headings of a table.
+ *   Where its words leave a table in doubt its headings decide: they are in
+ *   the language it is written for, whatever its cells name.
  * @returns {"rtl" | "ltr" | "neutral"} `neutral` when the text has no words
  *   (numbers, punctuation or symbols only); the caller then uses its context.
  */
-export function decideDirection(counts, { context = null, parts = null } = {}) {
+export function decideDirection(counts, { context = null, parts = null, head = null } = {}) {
   const total = counts.rtl + counts.ltr;
   if (total === 0) return DIRECTION.NEUTRAL;
   if (counts.rtl / total >= RTL_SHARE_THRESHOLD) return DIRECTION.RTL;
+  if (parts !== null && context === DIRECTION.RTL && isTermList(parts)) return DIRECTION.RTL;
   if (counts.rtl === 0) return DIRECTION.LTR;
+  if (head !== null && head.rtl > 0 && head.rtl / (head.rtl + head.ltr) >= RTL_SHARE_THRESHOLD) return DIRECTION.RTL;
   if (parts !== null) {
     const decided = parts.map((part) => decideDirection(part, { context })).filter((own) => own !== DIRECTION.NEUTRAL);
     const rtl = decided.filter((own) => own === DIRECTION.RTL).length;
@@ -78,12 +97,13 @@ export function decideDirection(counts, { context = null, parts = null } = {}) {
  * @param {"rtl" | "ltr" | null} [input.context] direction of the enclosing content,
  *   used when the block itself is neutral or in doubt
  * @param {{ rtl: number, ltr: number }[] | null} [input.parts] measurements of a list's items
+ * @param {{ rtl: number, ltr: number } | null} [input.head] measurement of a table's headings
  * @returns {"rtl" | "ltr" | null} `null` leaves the page's own presentation alone
  */
-export function resolveDirection({ counts, mode, context = null, parts = null }) {
+export function resolveDirection({ counts, mode, context = null, parts = null, head = null }) {
   if (mode === "page") return null;
   if (mode === DIRECTION.RTL || mode === DIRECTION.LTR) return mode;
-  const own = decideDirection(counts, { context, parts });
+  const own = decideDirection(counts, { context, parts, head });
   if (own !== DIRECTION.NEUTRAL) return own;
   return context;
 }

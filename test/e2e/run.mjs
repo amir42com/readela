@@ -877,8 +877,15 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
   await loadPopup(popup, popupUrl);
   await front(page);
 
-  const press = (target, selector) =>
-    input ? target.click(selector) : target.$eval(selector, (element) => element.click());
+  // The popup is a tab here, so what it says about "the page in front" changes
+  // as the tabs do, and a message that comes or goes moves the rows below it.
+  // A press aimed at a choice just before lands beside it; it is then made
+  // again, as a reader would.
+  const press = async (target, selector) => {
+    const once = () => (input ? target.click(selector) : target.$eval(selector, (element) => element.click()));
+    await once();
+    if (await target.$eval(selector, (element) => element.type === "radio" && !element.checked)) await once();
+  };
 
   const setPreference = async (action) => {
     await front(popup);
@@ -1021,6 +1028,54 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await sleep(200);
     assert.equal(await page.$eval("#composer-textarea", (element) => element.value), "سلام world abc");
     assert.deepEqual((await inspect(page, ["#composer-textarea"]))["#composer-textarea"].marks, []);
+  });
+
+  await step("in a right-to-left answer a list of names and a table with right-to-left headings read right-to-left, and left-to-right items and cells keep the order of their own signs", async () => {
+    await page.evaluate(() => {
+      const turn = document.createElement("div");
+      turn.className = "turn";
+      turn.id = "turn-terms";
+      turn.dataset.messageAuthorRole = "assistant";
+      turn.innerHTML = `<p>برای این کار چند زبان پیشنهاد می‌شود:</p>
+        <ul id="ul-terms"><li id="term-1">Python</li><li id="term-2">C++</li><li id="term-3">.env</li></ul>
+        <ol id="ol-loose"><li><p>تنظیم سرور</p></li><li id="loose-2"><p id="loose-2-p">What next?</p></li></ol>
+        <p>مراحل به انگلیسی:</p>
+        <ol id="ol-steps"><li id="step-1">Install the package from the registry.</li><li>Run all of the tests twice.</li></ol>
+        <table id="table-terms"><thead><tr><th>زبان</th><th>کاربرد</th></tr></thead>
+        <tbody><tr><td id="cell-1">C++</td><td id="cell-2" style="text-align: center">Game engines, system tools!</td></tr></tbody></table>`;
+      document.querySelector("#composer-form").before(turn);
+    });
+    await waitForMark(page, "#table-terms", "rtl");
+    await waitForMark(page, "#ul-terms", "rtl");
+    await waitForMark(page, "#ol-steps", "ltr");
+    await page.waitForSelector("#cell-1[data-readela-plain]");
+    const plain = (selector) => page.$eval(selector, (element) => element.getAttribute("data-readela-plain"));
+    // Firefox already gives a list's items the side of the list ("right"), so
+    // there is nothing to hold there; where the text stands is checked below.
+    assert.notEqual(await plain("#term-2"), null);
+    assert.equal(await plain("#loose-2"), null, "the paragraph in the item holds the text");
+    assert.notEqual(await plain("#loose-2-p"), null);
+    assert.equal(await plain("#step-1"), null);
+    assert.equal(await plain("#cell-2"), "", "a centred cell stays centred");
+    assert.ok((await characterLeft(page, "#term-2", "C")) < (await characterLeft(page, "#term-2", "+")));
+    assert.ok((await characterLeft(page, "#term-3", ".")) < (await characterLeft(page, "#term-3", "e")));
+    assert.ok((await characterLeft(page, "#loose-2-p", "W")) < (await characterLeft(page, "#loose-2-p", "?")));
+    assert.ok((await characterLeft(page, "#cell-1", "C")) < (await characterLeft(page, "#cell-1", "+")));
+    assert.ok((await characterLeft(page, "#cell-2", "G")) < (await characterLeft(page, "#cell-2", "!")));
+    // The text stands at the side the list reads from.
+    for (const selector of ["#term-2", "#loose-2-p", "#cell-1"]) {
+      const gap = await page.$eval(selector, (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const padding = parseFloat(getComputedStyle(element).paddingRight) + parseFloat(getComputedStyle(element).borderRightWidth);
+        return element.getBoundingClientRect().right - padding - range.getBoundingClientRect().right;
+      });
+      assert.ok(Math.abs(gap) < 1.5, `${selector}: the text ends ${gap}px from the side its list or table reads from`);
+    }
+    // An item that turns out to be in the language of the list loses the mark.
+    await page.evaluate(() => document.querySelector("#term-1").firstChild.appendData(" برای شروع"));
+    await page.waitForFunction(() => !document.querySelector("#term-1").hasAttribute("data-readela-plain"));
+    await page.evaluate(() => document.querySelector("#turn-terms").remove());
   });
 
   await step("streamed text is followed as it arrives", async () => {
@@ -1821,6 +1876,32 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await page.waitForFunction(() => !document.querySelector("#p-inline").hasAttribute("data-readela-flash"), { timeout: 6000 });
     assert.deepEqual(await places(page), ["p-inline:exact"]);
 
+    // A reader who scrolls on as soon as the place is there has taken over:
+    // the conversation is not pulled back to it.
+    await scrollTo("end");
+    await page.evaluate(() => {
+      const scroller = document.querySelector("#scroller");
+      const end = scroller.scrollTop;
+      let last = null;
+      window.readelaLeft = false;
+      const watch = setInterval(() => {
+        const top = scroller.scrollTop;
+        const resting = top !== end && top === last;
+        last = top;
+        if (!resting) return;
+        clearInterval(watch);
+        scroller.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: 100 }));
+        scroller.scrollTop = end;
+        window.readelaLeft = true;
+      }, 30);
+    });
+    await placeButton("return");
+    await waitForNote("Return stopped. Your place is still saved.");
+    assert.equal(await page.evaluate(() => window.readelaLeft), true);
+    await sleep(900);
+    assert.equal(await inView("p-inline"), false, "the reader stays where they scrolled to");
+    assert.deepEqual(await places(page), ["p-inline:exact"]);
+
     if (input) {
       // With reduced motion the jump is immediate and nothing is animated.
       await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
@@ -1894,14 +1975,28 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
     await loadPopup(popup, popupAddress);
     await popup.waitForFunction(() => document.querySelector("#place-save-text").textContent === "Save my place", { polling: 200 });
     assert.deepEqual(await buttons(), { save: "Save my place", saveOff: false, returnOff: true, clearOff: true });
-    // A page that shows no conversation cannot hold one.
+    // A page whose address names no conversation cannot hold one. Replies on it
+    // (a temporary conversation, a shared one) are read like any other, and
+    // the popup says so.
     await page.evaluate(() => history.pushState({}, "", "/"));
+    await loadPopup(popup, popupAddress);
+    await waitForPageNote("Working on this page");
+    assert.deepEqual(await buttons(), { save: "Save my place", saveOff: true, returnOff: true, clearOff: true });
+    // Without replies it is a new chat.
+    const prose = "data-markdown-text-style";
+    await page.evaluate((name) => {
+      window.readelaReplies = [...document.querySelectorAll(`[${name}]`)];
+      for (const reply of window.readelaReplies) reply.removeAttribute(name);
+    }, prose);
     await loadPopup(popup, popupAddress);
     await waitForPageNote("Nothing to read here yet");
     assert.equal(await popup.$eval("#card", (element) => element.hidden), true, "a new chat is not a fault, and nothing is said about one");
     assert.deepEqual(await buttons(), { save: "Save my place", saveOff: true, returnOff: true, clearOff: true });
 
-    await page.evaluate(() => history.pushState({}, "", "/c/readela-fixture"));
+    await page.evaluate((name) => {
+      for (const reply of window.readelaReplies) reply.setAttribute(name, "assistant-message");
+      history.pushState({}, "", "/c/readela-fixture");
+    }, prose);
     await waitForPlace(page, "p-twin-again");
     await loadPopup(popup, popupAddress);
     await waitForState("Move here");
@@ -4454,6 +4549,11 @@ async function runSuite(name, part, browser, popupUrl, input, schemes, report) {
       assert.deepEqual(await warned("#status"), { text: "Could not save your changes.", warning: true, sign: true });
       whole(await measure(), 600, "after a change that was not stored");
       await ui.screenshot({ path: path.join(results, `${name}-popup-not-stored.png`) });
+      // Said also when it was Readela itself that was to be turned off.
+      await pick("#enabled");
+      await ui.waitForFunction(() => document.documentElement.hasAttribute("data-off"), { polling: 100 });
+      assert.equal(await ui.$eval("#status", (element) => element.textContent !== "" && element.getClientRects().length > 0), true, "a refused change is said while the popup shows Off");
+      await pick("#enabled");
       await ui.evaluate(() => {
         (globalThis.browser ?? globalThis.chrome).storage.local.set = globalThis.readelaSet;
       });

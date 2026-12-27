@@ -1,10 +1,13 @@
 // Blocks: the direction, alignment and mirroring of each piece of reading text.
 
-import { isAddressText, measureScripts, resolveDirection } from "../core/index.js";
+import { isAddressText, isLeftToRightText, measureScripts, resolveDirection } from "../core/index.js";
 import { CONTAINERS, FOUND, LISTS, TEXT } from "./page.js";
 import { MARK, TEXT_BLOCKS } from "./style.js";
 
 const MIRRORED = "ul, ol, blockquote";
+
+// What takes the direction of the list or the table it is in.
+const IN_UNIT = "li, th, td, caption";
 
 // Elements whose boundaries separate words when text is gathered.
 const WORD_BOUNDARIES = `${TEXT_BLOCKS}, div, br, tr, hr`;
@@ -20,6 +23,8 @@ export function createBlocks(page, surface) {
 
   let mirrorChecked = new WeakSet(); // lists and quotations already examined for mirroring
   let freshBlocks = []; // blocks given a direction in this pass, whose alignment is not yet examined
+  let freshPlain = new Set(); // items and cells found to hold left-to-right text only, not yet examined
+  let held = []; // ... and examined, with the side each is held to, not yet marked
 
   // Text of an element for measurement. Subtrees matching `skip` are left out.
   function textOf(element, skip) {
@@ -69,19 +74,38 @@ export function createBlocks(page, surface) {
 
     /** @type {{ rtl: number, ltr: number }} */
     let counts = measureScripts(textOf(element, skip));
+    const context = contextFor(element);
+    const auto = state.preferences.direction === "auto";
     let parts = null;
+    let head = null;
     if (element.matches(LISTS)) {
       // A list with fewer right-to-left words than left-to-right is decided
-      // by its items, each a sentence of its own.
-      if (state.preferences.direction === "auto" && counts.rtl > 0 && counts.ltr > counts.rtl) {
+      // by its items, each a sentence of its own; and so is one with none in
+      // a right-to-left text, which can be a list of names and terms.
+      if (auto && counts.ltr > counts.rtl && (counts.rtl > 0 || context === "rtl")) {
         parts = [...element.children].filter((item) => item.matches("li")).map((item) => measureScripts(textOf(item, skip)));
       }
     } else if (element.matches(CONTAINERS)) {
       // A table or a quotation is not one sentence: its words decide, not
       // which of them happens to stand first or last.
       counts = { rtl: counts.rtl, ltr: counts.ltr };
+      if (auto && element.matches("table") && counts.rtl > 0 && counts.ltr > counts.rtl) {
+        const headings = [...element.querySelectorAll("thead th, thead td")];
+        if (headings.length > 0) head = measureScripts(headings.map((cell) => textOf(cell, skip)).join(" "));
+      }
     }
-    return resolveDirection({ counts, mode: state.preferences.direction, context: contextFor(element), parts });
+    return resolveDirection({ counts, mode: state.preferences.direction, context, parts, head });
+  }
+
+  // Whether a block takes a right-to-left direction from its list or table
+  // while its own text is left-to-right only. The innermost block that holds
+  // the text says it; code in it keeps its own order in any case.
+  function isPlain(element, direction) {
+    if (direction !== "rtl" || state.preferences.direction !== "auto") return false;
+    if (element.matches(CONTAINERS) || element.closest(IN_UNIT) === null) return false;
+    // Most items and cells hold text and nothing else.
+    if (element.firstElementChild === null) return isLeftToRightText(element.textContent);
+    return element.querySelector(candidates) === null && isLeftToRightText(textOf(element, protectedText));
   }
 
   // ... and outside every part of a response found to be the site's (see
@@ -96,6 +120,17 @@ export function createBlocks(page, surface) {
     if (element.hasAttribute("align") || (element.hasAttribute("style") && element.style.textAlign)) return false;
     const align = view.getComputedStyle(element).textAlign;
     return direction === "rtl" ? align === "left" : align === "right";
+  }
+
+  // An item or a cell with left-to-right text only is ordered by its own text
+  // (MARK.plain), and its line then begins at the left. Where its text stands
+  // at the beginning of a line it is held to the side its list or table reads
+  // from. One the page centres stays centred, and justified text is left as
+  // it is.
+  function sideFor(element, startAligned) {
+    const align = startAligned ? "start" : view.getComputedStyle(element).textAlign;
+    if (align === "justify" || align === "end") return null;
+    return align === "start" ? "right" : "";
   }
 
   // Spacing and border of an element on each physical side, as laid out now.
@@ -160,6 +195,8 @@ export function createBlocks(page, surface) {
       const outermost = !element.parentElement?.closest(`[${MARK.top}]`);
       setMark(element, MARK.top, outermost ? "" : null);
       if (direction !== null) marked.push(element);
+      if (!isPlain(element, direction)) setMark(element, MARK.plain, null);
+      else if (!element.hasAttribute(MARK.plain)) freshPlain.add(element);
     }
 
     for (const link of tree.querySelectorAll("a")) {
@@ -196,6 +233,8 @@ export function createBlocks(page, surface) {
     if (freshBlocks.length === 0) return;
     const marked = [...new Set(freshBlocks)].filter((element) => element.isConnected && element.hasAttribute(MARK.dir));
     freshBlocks = [];
+    const plain = freshPlain;
+    freshPlain = new Set();
 
     // Alignment reads, gathered before any further write.
     const misaligned = [];
@@ -206,6 +245,7 @@ export function createBlocks(page, surface) {
       } else if (!element.matches("table") && !element.hasAttribute(MARK.align)) {
         if (needsStartAlignment(element, element.getAttribute(MARK.dir))) misaligned.push(element);
       }
+      if (plain.has(element) && element.getAttribute(MARK.dir) === "rtl") held.push([element, sideFor(element, misaligned.at(-1) === element)]);
     }
     for (const element of misaligned) setMark(element, MARK.align, "");
 
@@ -227,6 +267,17 @@ export function createBlocks(page, surface) {
       const mirror = mirrorFor(ours[index], pages[index], pageDirection);
       if (mirror) applyMirror(element, mirror);
     }
+  }
+
+  /**
+   * Mark the items and cells `examineBlocks` found to hold left-to-right text
+   * only. Nothing else depends on it, so it comes after everything that is
+   * read from the browser, which then has no reason to work out styles again
+   * before the page is painted.
+   */
+  function holdPlain() {
+    for (const [element, side] of held) setMark(element, MARK.plain, side);
+    held = [];
   }
 
   function applyMirror(element, mirror) {
@@ -251,7 +302,9 @@ export function createBlocks(page, surface) {
   function forget() {
     forgetMirrors();
     freshBlocks = [];
+    freshPlain = new Set();
+    held = [];
   }
 
-  return { processTree, examineBlocks, outermostCandidate, forgetMirrors, forget };
+  return { processTree, examineBlocks, holdPlain, outermostCandidate, forgetMirrors, forget };
 }
