@@ -23,7 +23,7 @@ export function createBlocks(page, surface) {
 
   let mirrorChecked = new WeakSet(); // lists and quotations already examined for mirroring
   let freshBlocks = []; // blocks given a direction in this pass, whose alignment is not yet examined
-  let freshPlain = []; // items and cells found to hold left-to-right text only, not yet examined
+  let freshPlain = new Set(); // items and cells found to hold left-to-right text only, not yet examined
 
   // Text of an element for measurement. Subtrees matching `skip` are left out.
   function textOf(element, skip) {
@@ -101,8 +101,10 @@ export function createBlocks(page, surface) {
   // the text says it; code in it keeps its own order in any case.
   function isPlain(element, direction) {
     if (direction !== "rtl" || state.preferences.direction !== "auto") return false;
-    if (element.matches(CONTAINERS) || element.closest(IN_UNIT) === null || element.querySelector(candidates) !== null) return false;
-    return isLeftToRightText(textOf(element, protectedText));
+    if (element.matches(CONTAINERS) || element.closest(IN_UNIT) === null) return false;
+    // Most items and cells hold text and nothing else.
+    if (element.firstElementChild === null) return isLeftToRightText(element.textContent);
+    return element.querySelector(candidates) === null && isLeftToRightText(textOf(element, protectedText));
   }
 
   // ... and outside every part of a response found to be the site's (see
@@ -117,6 +119,17 @@ export function createBlocks(page, surface) {
     if (element.hasAttribute("align") || (element.hasAttribute("style") && element.style.textAlign)) return false;
     const align = view.getComputedStyle(element).textAlign;
     return direction === "rtl" ? align === "left" : align === "right";
+  }
+
+  // An item or a cell with left-to-right text only is ordered by its own text
+  // (MARK.plain), and its line then begins at the left. Where its text stands
+  // at the beginning of a line it is held to the side its list or table reads
+  // from. One the page centres stays centred, and justified text is left as
+  // it is.
+  function sideFor(element, startAligned) {
+    const align = startAligned ? "start" : view.getComputedStyle(element).textAlign;
+    if (align === "justify" || align === "end") return null;
+    return align === "start" ? "right" : "";
   }
 
   // Spacing and border of an element on each physical side, as laid out now.
@@ -182,7 +195,7 @@ export function createBlocks(page, surface) {
       setMark(element, MARK.top, outermost ? "" : null);
       if (direction !== null) marked.push(element);
       if (!isPlain(element, direction)) setMark(element, MARK.plain, null);
-      else if (!element.hasAttribute(MARK.plain)) freshPlain.push(element);
+      else if (!element.hasAttribute(MARK.plain)) freshPlain.add(element);
     }
 
     for (const link of tree.querySelectorAll("a")) {
@@ -216,29 +229,18 @@ export function createBlocks(page, surface) {
   // last time: all of it together, after every mark is written, so the
   // browser works out styles once for all of them.
   function examineBlocks() {
-    examineAlignment();
-    examinePlain();
-  }
-
-  // An item or a cell with left-to-right text only. Its line then begins at
-  // the left, so where its text stands at the beginning of a line it is held
-  // to the side its list or table reads from. A cell the page centres stays
-  // centred, and justified text is left alone.
-  function examinePlain() {
-    if (freshPlain.length === 0) return;
-    const plain = [...new Set(freshPlain)].filter((element) => element.isConnected && element.getAttribute(MARK.dir) === "rtl");
-    freshPlain = [];
-    const sides = plain.map((element) => view.getComputedStyle(element).textAlign);
-    for (const [index, element] of plain.entries()) {
-      if (sides[index] === "start") setMark(element, MARK.plain, "right");
-      else if (sides[index] !== "justify" && sides[index] !== "end") setMark(element, MARK.plain, "");
-    }
-  }
-
-  function examineAlignment() {
     if (freshBlocks.length === 0) return;
+    const held = [];
+    examineLayout(held);
+    // After the last read, so that these marks are worked out with the rest.
+    for (const [element, side] of held) setMark(element, MARK.plain, side);
+  }
+
+  function examineLayout(held) {
     const marked = [...new Set(freshBlocks)].filter((element) => element.isConnected && element.hasAttribute(MARK.dir));
     freshBlocks = [];
+    const plain = freshPlain;
+    freshPlain = new Set();
 
     // Alignment reads, gathered before any further write.
     const misaligned = [];
@@ -249,6 +251,7 @@ export function createBlocks(page, surface) {
       } else if (!element.matches("table") && !element.hasAttribute(MARK.align)) {
         if (needsStartAlignment(element, element.getAttribute(MARK.dir))) misaligned.push(element);
       }
+      if (plain.has(element) && element.getAttribute(MARK.dir) === "rtl") held.push([element, sideFor(element, misaligned.at(-1) === element)]);
     }
     for (const element of misaligned) setMark(element, MARK.align, "");
 
@@ -294,7 +297,7 @@ export function createBlocks(page, surface) {
   function forget() {
     forgetMirrors();
     freshBlocks = [];
-    freshPlain = [];
+    freshPlain = new Set();
   }
 
   return { processTree, examineBlocks, outermostCandidate, forgetMirrors, forget };

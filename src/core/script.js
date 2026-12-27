@@ -25,6 +25,7 @@ const LTR_LETTER = /(?=\p{L})[^\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syria
 // therefore looked for in one pass over the text, never by trying again from
 // every character of such a run, which would hold the page up for seconds.
 const RUN = /\S+/gu;
+const MAYBE_ADDRESS = /@|:\/\/|www\./iu;
 const WEB_ADDRESS = /(?:https?:\/\/|www\.)\S+/iu;
 
 // A run of text without its address. An e-mail address takes the whole run it
@@ -61,7 +62,9 @@ export function measureScripts(text) {
   const counts = { rtl: 0, ltr: 0, first: null, last: null, places: 0 };
   if (typeof text !== "string" || text.length === 0) return counts;
 
-  for (const word of text.replace(RUN, withoutAddress).replace(FIGURE, withoutUnit).match(WORD) ?? []) {
+  // Most texts hold no address at all.
+  const own = MAYBE_ADDRESS.test(text) ? text.replace(RUN, withoutAddress) : text;
+  for (const word of own.replace(FIGURE, withoutUnit).match(WORD) ?? []) {
     const kind = RTL_LETTER.test(word) ? "rtl" : LETTER.test(word) ? "ltr" : null;
     if (kind === null) continue;
     counts[kind] += 1;
