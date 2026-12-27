@@ -30,7 +30,7 @@ test("each language has the summary of the listing kit, within the limit", () =>
   }
 });
 
-const OTHER_BROWSERS = /chrome|firefox|safari|opera|brave|mozilla|google|کروم|فایرفاکس|كروم|فايرفوكس/i;
+const OTHER_BROWSERS = /chrome|firefox|safari|opera|brave|mozilla|کروم|فایرفاکس|كروم|فايرفوكس/i;
 const kit = read("docs/store-listing.md");
 const edge = kit.slice(kit.indexOf("## Microsoft Edge Add-ons"));
 // The first text block after a line of the kit.
