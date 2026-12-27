@@ -39,12 +39,13 @@ and the extension sends nothing, as before.
   the first Firefox run one check of the new step failed because it asked for
   a mark that Firefox does not need; the check now asks where the text stands,
   and the part it is in was run again in both browsers.
-- One check of the suite ("Original direction leaves the page's own direction
-  alone") failed now and then, on `main` as well (5 of 6 runs of its part on its
-  own). The cause is in the suite: the popup is a tab there, a message in it
-  came between aiming at a choice and pressing it, and the press landed beside
-  the choice. The press is now repeated when it chose nothing; the part passed
-  8 of 8 times after that.
+- Checks of the suite that press a choice in the popup failed now and then, on
+  `main` as well ("Original direction leaves the page's own direction alone": 5
+  of 6 runs of its part on its own). The cause is in the suite: the popup is a
+  tab there, a message in it came between aiming at a choice and pressing it,
+  and the press landed beside the choice. A press that chose nothing is now
+  made again; the part then passed 8 of 8 times, and the whole suite in both
+  browsers.
 - The matched benchmark (DEC-144), Chrome 159.0.8154.112, headless, the build
   of `5e2e473` before and this one after, two runs each, one after another on
   the same machine. Mean of the two runs, in milliseconds of the extension's
