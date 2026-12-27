@@ -75,4 +75,10 @@ jobs:
       - name: Download Firefox
         if: matrix.browser == 'firefox'
         run: npm run browsers:firefox
+      # The runner's system keeps user namespaces, which the sandbox of the
+      # browser needs, for the programs it has a profile for; Edge has none and
+      # would not start. This is for the runner of this one job.
+      - name: Let Microsoft Edge start its sandbox
+        if: matrix.browser == 'edge'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: npm run test:e2e -- --browser ${{ matrix.browser }}
